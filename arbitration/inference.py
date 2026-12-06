@@ -17,7 +17,7 @@ CRITIC_MODELS = {
 
 def _groq_client() -> instructor.Instructor:
     settings = get_settings()
-    return instructor.from_groq(Groq(api_key=settings.groq_api_key), mode=instructor.Mode.MD_JSON)
+    return instructor.from_groq(Groq(api_key=settings.groq_api_key), mode=instructor.Mode.JSON)
 
 
 def _ollama_client() -> instructor.Instructor:

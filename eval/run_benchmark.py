@@ -143,7 +143,7 @@ def _counting_groq():
 
 
 def groq_only_call_model(critic, system_prompt, user_message, response_model):
-    client = instructor.from_groq(_counting_groq(), mode=instructor.Mode.MD_JSON)
+    client = instructor.from_groq(_counting_groq(), mode=instructor.Mode.JSON)
     return client.chat.completions.create(
         model=MODELS[critic],
         messages=[
