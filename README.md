@@ -1,3 +1,4 @@
+---
 title: LLM Arbitration System
 emoji: ⚖
 colorFrom: purple
@@ -17,10 +18,10 @@ Three critic agents run in parallel via LangGraph fan-out, each evaluating a dif
 
 | Agent | Model | Dimension |
 |---|---|---|
-| Factual Accuracy Critic | Llama 3.3 70b (Groq) | Verifiable claims |
-| Logical Consistency Critic | Qwen3 32b (Groq) | Reasoning validity |
-| Completeness Critic | Llama 4 Scout (Groq) | Coverage gaps |
-| Adjudicator | Llama 3.3 70b (Groq) | Conflict resolution |
+| Factual Accuracy Critic | GPT-OSS 120B (Groq) | Verifiable claims |
+| Logical Consistency Critic | Qwen3.8 27B (Groq) | Reasoning validity |
+| Completeness Critic | GPT-OSS 20B (Groq) | Coverage gaps |
+| Adjudicator | GPT-OSS 120B (Groq) | Conflict resolution |
 
 The adjudicator receives all three reports plus detected disagreements and synthesizes a final verdict with an overall quality score, confidence level, confirmed issues, and dismissed flags.
 
@@ -47,6 +48,31 @@ Every arbitration produces:
 - Confirmed issues with exact quote, severity, evidence, and which critics flagged it
 - Dismissed flags with adjudicator reasoning
 - One paragraph summary
+
+## Benchmark
+
+Compared against a single LLM judge (GPT-OSS 120B with one combined prompt) on a 50-case labeled set in `eval/benchmark_cases.json`: 20 correct answers, and 10 each with a planted factual error, logical error, or missing part of the answer. A case counts as a fail when its score is below 6.
+
+| Metric | Arbitration | Single judge |
+|---|---|---|
+| Accuracy | 0.96 | 0.94 |
+| Recall on flawed outputs | 0.93 | 0.90 |
+| False alarms on correct outputs | 0/20 | 0/20 |
+| Planted flaw quoted exactly | 20/20 | 20/20 |
+| Latency p50 | 2.97 s | 1.33 s |
+| Tokens per case | 5,978 | 1,323 |
+
+- Both systems caught every factual and logical error. The only difference came from incomplete answers (8/10 vs 7/10), and the accuracy gap is not statistically significant (95% CI 0.00 to 0.06).
+- Inside the system, a plain majority vote of the critics scored 0.84. The adjudicator overrode the majority 6 times and was right all 6 times.
+- Arbitration costs about 4.5x the tokens and 2.2x the latency of a single judge.
+
+Full results: `eval/results/arbitration_run_20261205_201816/report.md`. To rerun:
+
+```bash
+python eval/run_benchmark.py --fresh --pace 60
+```
+
+The benchmark disables the Ollama fallback so every score comes from the Groq models listed above.
 
 ## MCP tool server
 
