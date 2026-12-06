@@ -13,6 +13,7 @@ score is below 6, the same pass/fail rule the critics use.
 
 What it measures:
     accuracy, precision, recall, F1 and AUROC against the labels
+    Groq tokens and API calls per case, retries included
     false positives on clean outputs, recall per error category
     localization: did a confirmed issue quote the planted flawed span
     adjudicator effect: how often the final verdict differs from the critic majority
@@ -123,24 +124,35 @@ def with_rate_limit(fn, *args, **kwargs):
             raise RateLimitHit(text) from e
 
 
+def _counting_groq():
+    raw = Groq(api_key=get_settings().groq_api_key)
+    original = raw.chat.completions.create
+
+    def counted(*args, **kwargs):
+        response = original(*args, **kwargs)
+        usage = getattr(response, "usage", None)
+        with _usage_lock:
+            _usage["calls"] += 1
+            if usage is not None:
+                _usage["prompt"] += getattr(usage, "prompt_tokens", 0) or 0
+                _usage["completion"] += getattr(usage, "completion_tokens", 0) or 0
+        return response
+
+    raw.chat.completions.create = counted
+    return raw
+
+
 def groq_only_call_model(critic, system_prompt, user_message, response_model):
-    client = instructor.from_groq(Groq(api_key=get_settings().groq_api_key))
-    result, completion = client.chat.completions.create_with_completion(
+    client = instructor.from_groq(_counting_groq(), mode=instructor.Mode.MD_JSON)
+    return client.chat.completions.create(
         model=MODELS[critic],
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_message},
         ],
         response_model=response_model,
-        max_retries=2,
+        max_retries=3,
     )
-    usage = getattr(completion, "usage", None)
-    with _usage_lock:
-        _usage["calls"] += 1
-        if usage is not None:
-            _usage["prompt"] += getattr(usage, "prompt_tokens", 0) or 0
-            _usage["completion"] += getattr(usage, "completion_tokens", 0) or 0
-    return result
 
 
 for module in (factual, logical, completeness, adjudicator_module):

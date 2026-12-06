@@ -17,7 +17,7 @@ CRITIC_MODELS = {
 
 def _groq_client() -> instructor.Instructor:
     settings = get_settings()
-    return instructor.from_groq(Groq(api_key=settings.groq_api_key))
+    return instructor.from_groq(Groq(api_key=settings.groq_api_key), mode=instructor.Mode.MD_JSON)
 
 
 def _ollama_client() -> instructor.Instructor:
@@ -48,7 +48,7 @@ def call_model(
                     {"role": "user", "content": user_message},
                 ],
                 response_model=response_model,
-                max_retries=2,
+                max_retries=3,
             )
         except Exception as e:
             print(f"Groq failed for {critic}: {e} — falling back to Ollama")
