@@ -8,10 +8,10 @@ from .config import get_settings
 T = TypeVar("T", bound=BaseModel)
 
 CRITIC_MODELS = {
-    "factual": "llama-3.3-70b-versatile",
-    "logical": "qwen/qwen3-32b",
-    "completeness": "meta-llama/llama-4-scout-17b-16e-instruct",
-    "adjudicator": "llama-3.3-70b-versatile",
+    "factual": "openai/gpt-oss-120b",
+    "logical": "qwen/qwen3.8-27b",
+    "completeness": "openai/gpt-oss-20b",
+    "adjudicator": "openai/gpt-oss-120b",
 }
 
 
