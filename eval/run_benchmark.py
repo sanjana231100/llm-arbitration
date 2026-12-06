@@ -6,6 +6,7 @@ Run from the project root:
     python eval/run_benchmark.py              # resumes the latest unfinished run, or starts one
     python eval/run_benchmark.py --fresh      # start a new run
     python eval/run_benchmark.py --limit 5    # quick check on the first 5 cases
+    python eval/run_benchmark.py --pace 60    # pause 60s between cases to stay under Groq's per-minute limit
     python eval/run_benchmark.py --report eval/results/arbitration_run_XXXX
 
 Both systems see the same prompt and output. A case is predicted "fail" when the final
@@ -401,6 +402,7 @@ def main():
     parser.add_argument("--fresh", action="store_true")
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--report", metavar="RUN_DIR")
+    parser.add_argument("--pace", type=float, default=0, help="seconds to pause between cases, outside the timer")
     args = parser.parse_args()
 
     with open(CASES_PATH) as f:
@@ -438,7 +440,11 @@ def main():
 
     done = load_progress(run_dir)
     progress_path = os.path.join(run_dir, "progress.jsonl")
+    first = True
     for case in cases:
+        if args.pace and not first and any((case["id"], s) not in done for s in ("arbitration", "single_judge")):
+            time.sleep(args.pace)
+        first = False
         for system, runner in (("arbitration", run_system), ("single_judge", run_baseline)):
             if (case["id"], system) in done:
                 continue
