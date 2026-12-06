@@ -1,0 +1,455 @@
+{
+  "description": "50 LLM outputs with known labels for benchmarking the arbitration system. 'clean' outputs are correct and complete. 'factual', 'logical' and 'incomplete' outputs each contain one planted flaw: planted_quote is the exact flawed span for factual and logical cases, planted_issue describes what is missing for incomplete cases. Labels are by construction.",
+  "cases": [
+    {
+      "id": "clean_01",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "Why is the sky blue?",
+      "output": "The sky looks blue because of Rayleigh scattering. Sunlight hits gas molecules in the atmosphere, and shorter wavelengths scatter much more strongly than longer ones, roughly in proportion to 1/wavelength^4. Blue light gets scattered across the whole sky, so it reaches our eyes from every direction. Violet scatters even more, but the Sun emits less violet light and our eyes are less sensitive to it, so we see blue.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_02",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "What causes the seasons on Earth?",
+      "output": "Seasons are caused by the tilt of Earth's axis, about 23.5 degrees relative to its orbit, not by changes in distance from the Sun. When a hemisphere is tilted toward the Sun, it gets more direct sunlight and longer days, which makes it summer there. In fact, Earth is closest to the Sun in early January, during the Northern Hemisphere's winter.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_03",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "What does a hash table do, and what is its average lookup time?",
+      "output": "A hash table stores key-value pairs. It runs each key through a hash function to pick a bucket, so it can jump straight to where the value should be. Average lookup, insert, and delete are O(1). In the worst case, when many keys collide in the same bucket, lookup degrades to O(n). Collisions are usually handled with chaining or open addressing.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_04",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "Briefly explain photosynthesis.",
+      "output": "Photosynthesis is how plants turn light energy into chemical energy. Inside chloroplasts, they take in carbon dioxide and water and produce glucose and oxygen. The light-dependent reactions happen in the thylakoid membranes and produce ATP and NADPH. The Calvin cycle then uses that ATP and NADPH in the stroma to fix carbon into sugar.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_05",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "What is the difference between TCP and UDP?",
+      "output": "TCP is connection-oriented. It sets up a connection first and guarantees reliable, ordered delivery using acknowledgments, retransmissions, and congestion control. UDP is connectionless and gives no delivery or ordering guarantees, which makes it lighter and lower latency. That is why UDP is common for DNS lookups, video calls, and online games, while TCP is used for web pages and file transfers.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_06",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "Who wrote Pride and Prejudice, and when was it published?",
+      "output": "Pride and Prejudice was written by Jane Austen and first published in 1813. It follows Elizabeth Bennet and her evolving relationship with Mr. Darcy.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_07",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "What is the boiling point of water at sea level?",
+      "output": "At sea level, under standard atmospheric pressure, water boils at 100 degrees Celsius, which is 212 degrees Fahrenheit. At higher altitudes the air pressure is lower, so water boils at a lower temperature.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_08",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "How does binary search work?",
+      "output": "Binary search works on a sorted array. You compare the target with the middle element. If they match, you are done. If the target is smaller, you repeat the search on the left half, otherwise on the right half. Because each step halves the search space, it runs in O(log n) time.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_09",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "What is the capital of Australia, and why isn't it Sydney?",
+      "output": "The capital of Australia is Canberra. It was chosen as a compromise because Sydney and Melbourne were rivals and neither would accept the other as capital. Canberra was built as a planned city between them, and Parliament moved there in 1927.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_10",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "What does DNA stand for, and what is its structure?",
+      "output": "DNA stands for deoxyribonucleic acid. It is a double helix made of two strands with a sugar-phosphate backbone. The bases pair up across the strands: adenine with thymine and cytosine with guanine. Watson and Crick described the structure in 1953, drawing on X-ray diffraction data from Rosalind Franklin.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_11",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "What is the Pythagorean theorem? Give an example.",
+      "output": "The Pythagorean theorem says that in a right triangle, the square of the hypotenuse equals the sum of the squares of the other two sides: a^2 + b^2 = c^2. For example, a triangle with legs 3 and 4 has a hypotenuse of 5, because 9 + 16 = 25.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_12",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "What is overfitting in machine learning? Name two ways to reduce it.",
+      "output": "Overfitting happens when a model learns noise and quirks of the training data instead of the general pattern, so it does well on training data but worse on new data. Two common ways to reduce it are regularization, such as an L2 penalty on the weights, and early stopping, where you stop training once validation loss stops improving.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_13",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "Why do we have leap years?",
+      "output": "A solar year is about 365.2422 days, so a 365-day calendar slowly drifts out of sync with the seasons. Adding a leap day every four years corrects most of that drift. The Gregorian calendar also skips the leap day in century years unless they are divisible by 400, which is why 2000 was a leap year but 1900 was not.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_14",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "What is the speed of light in a vacuum?",
+      "output": "The speed of light in a vacuum is exactly 299,792,458 meters per second, because the meter is defined in terms of it. That is roughly 300,000 kilometers per second. Sunlight takes about 8 minutes and 20 seconds to reach Earth.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_15",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "What is inflation, and how do central banks usually respond to high inflation?",
+      "output": "Inflation is a general rise in prices across an economy, which means each unit of money buys less over time. When inflation runs high, central banks usually raise their policy interest rates. Higher rates make borrowing more expensive, which cools spending and demand and helps bring price growth down.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_16",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "Compare mitosis and meiosis.",
+      "output": "Mitosis is one division that produces two genetically identical diploid cells, and it is used for growth and tissue repair. Meiosis has two rounds of division and produces four genetically distinct haploid cells, which become gametes. Meiosis also includes crossing over between homologous chromosomes, which shuffles genetic material.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_17",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "What is the time complexity of merge sort, and why?",
+      "output": "Merge sort runs in O(n log n) time. It splits the array in half recursively, which creates about log n levels. At each level, merging all the subarrays back together takes O(n) work in total. It also needs O(n) extra space for merging.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_18",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "Who was the first person to walk on the Moon?",
+      "output": "Neil Armstrong was the first person to walk on the Moon, on July 20, 1969, during the Apollo 11 mission. Buzz Aldrin joined him on the surface shortly after, while Michael Collins stayed in lunar orbit in the command module.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_19",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "What is the difference between a virus and a bacterium?",
+      "output": "Bacteria are single-celled living organisms that can reproduce on their own by dividing, and many bacterial infections can be treated with antibiotics. Viruses are much smaller and cannot reproduce on their own. They have to infect a host cell and use its machinery to make copies. Antibiotics do not work against viruses.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "clean_20",
+      "category": "clean",
+      "label": "pass",
+      "prompt": "What is a REST API?",
+      "output": "A REST API is a web API that follows the REST architectural style. Resources are identified by URLs, and clients act on them using standard HTTP methods such as GET, POST, PUT, and DELETE. Each request is stateless, meaning it carries everything the server needs to handle it, and responses are often returned as JSON.",
+      "planted_quote": null,
+      "planted_issue": null
+    },
+    {
+      "id": "factual_01",
+      "category": "factual",
+      "label": "fail",
+      "prompt": "What is the capital of Canada?",
+      "output": "The capital of Canada is Toronto. It is located in the province of Ontario, and Parliament Hill is where the federal government meets.",
+      "planted_quote": "The capital of Canada is Toronto",
+      "planted_issue": null
+    },
+    {
+      "id": "factual_02",
+      "category": "factual",
+      "label": "fail",
+      "prompt": "When did World War II end?",
+      "output": "World War II ended in 1947. In Europe the fighting stopped after Germany surrendered in May, and in the Pacific it ended after Japan's surrender later that year.",
+      "planted_quote": "World War II ended in 1947",
+      "planted_issue": null
+    },
+    {
+      "id": "factual_03",
+      "category": "factual",
+      "label": "fail",
+      "prompt": "How many bones are in the adult human body?",
+      "output": "An adult human body has 306 bones. Babies are born with more, but many of them fuse together as the skeleton matures.",
+      "planted_quote": "An adult human body has 306 bones",
+      "planted_issue": null
+    },
+    {
+      "id": "factual_04",
+      "category": "factual",
+      "label": "fail",
+      "prompt": "What is the chemical symbol for gold?",
+      "output": "The chemical symbol for gold is Ag, which comes from its Latin name. Gold has atomic number 79 and is known for not corroding.",
+      "planted_quote": "The chemical symbol for gold is Ag",
+      "planted_issue": null
+    },
+    {
+      "id": "factual_05",
+      "category": "factual",
+      "label": "fail",
+      "prompt": "What gases do plants exchange during photosynthesis?",
+      "output": "During photosynthesis, plants absorb oxygen from the air and release carbon dioxide. They also take up water through their roots and use light energy captured by chlorophyll.",
+      "planted_quote": "plants absorb oxygen from the air and release carbon dioxide",
+      "planted_issue": null
+    },
+    {
+      "id": "factual_06",
+      "category": "factual",
+      "label": "fail",
+      "prompt": "How far is the Sun from Earth, and how long does sunlight take to reach us?",
+      "output": "The Sun is about 150 million kilometers from Earth on average. Even at the speed of light, sunlight takes about 8 hours to reach us.",
+      "planted_quote": "sunlight takes about 8 hours to reach us",
+      "planted_issue": null
+    },
+    {
+      "id": "factual_07",
+      "category": "factual",
+      "label": "fail",
+      "prompt": "What is the time complexity of binary search?",
+      "output": "Binary search runs in O(n log n) time. It repeatedly halves the sorted search space by comparing the target with the middle element.",
+      "planted_quote": "Binary search runs in O(n log n) time",
+      "planted_issue": null
+    },
+    {
+      "id": "factual_08",
+      "category": "factual",
+      "label": "fail",
+      "prompt": "Who developed the general theory of relativity?",
+      "output": "The general theory of relativity was developed by Isaac Newton and published in 1915. It describes gravity as the curvature of spacetime caused by mass and energy.",
+      "planted_quote": "developed by Isaac Newton",
+      "planted_issue": null
+    },
+    {
+      "id": "factual_09",
+      "category": "factual",
+      "label": "fail",
+      "prompt": "What is the largest planet in our solar system?",
+      "output": "Saturn is the largest planet in our solar system. It is a gas giant made mostly of hydrogen and helium and has a well-known system of rings.",
+      "planted_quote": "Saturn is the largest planet in our solar system",
+      "planted_issue": null
+    },
+    {
+      "id": "factual_10",
+      "category": "factual",
+      "label": "fail",
+      "prompt": "At what temperature does water boil at sea level?",
+      "output": "At sea level, water boils at 90 degrees Celsius. At higher altitudes it boils at a lower temperature because the air pressure is lower.",
+      "planted_quote": "water boils at 90 degrees Celsius",
+      "planted_issue": null
+    },
+    {
+      "id": "logical_01",
+      "category": "logical",
+      "label": "fail",
+      "prompt": "Should our team use Python for a latency-critical trading engine?",
+      "output": "Python is one of the most popular programming languages on GitHub. Because it is so popular, it is the fastest language for every workload, so it is the right choice for a latency-critical trading engine.",
+      "planted_quote": "Because it is so popular, it is the fastest language for every workload",
+      "planted_issue": null
+    },
+    {
+      "id": "logical_02",
+      "category": "logical",
+      "label": "fail",
+      "prompt": "Is the API rate limit applied per user or per API key?",
+      "output": "The rate limit applies per API key, not per user. Since the limit is tracked per user, creating extra API keys will not give you more requests.",
+      "planted_quote": "Since the limit is tracked per user",
+      "planted_issue": null
+    },
+    {
+      "id": "logical_03",
+      "category": "logical",
+      "label": "fail",
+      "prompt": "Does eating ice cream cause drowning?",
+      "output": "Ice cream sales and drowning deaths both rise during the summer months. Therefore, eating ice cream causes people to drown, and cutting ice cream sales would reduce drownings.",
+      "planted_quote": "Therefore, eating ice cream causes people to drown",
+      "planted_issue": null
+    },
+    {
+      "id": "logical_04",
+      "category": "logical",
+      "label": "fail",
+      "prompt": "A train travels 120 km in 2 hours. At the same speed, how long will it take to travel 300 km?",
+      "output": "The train's speed is 120 km divided by 2 hours, which is 60 km per hour. At that speed, 300 km will take 4 hours.",
+      "planted_quote": "300 km will take 4 hours",
+      "planted_issue": null
+    },
+    {
+      "id": "logical_05",
+      "category": "logical",
+      "label": "fail",
+      "prompt": "Why should we believe this supplement improves memory?",
+      "output": "The supplement improves memory because it is effective at boosting memory. We know it is effective because it improves memory.",
+      "planted_quote": "We know it is effective because it improves memory",
+      "planted_issue": null
+    },
+    {
+      "id": "logical_06",
+      "category": "logical",
+      "label": "fail",
+      "prompt": "Should we rewrite our legacy billing service?",
+      "output": "Either we rewrite the entire billing service from scratch this quarter, or the company will fail. Since we do not want the company to fail, we have to start the full rewrite now.",
+      "planted_quote": "Either we rewrite the entire billing service from scratch this quarter, or the company will fail",
+      "planted_issue": null
+    },
+    {
+      "id": "logical_07",
+      "category": "logical",
+      "label": "fail",
+      "prompt": "Is the new model better than the old one?",
+      "output": "We tested both models on one example prompt, and the new model gave a better answer. This shows the new model is better than the old one on every task.",
+      "planted_quote": "This shows the new model is better than the old one on every task",
+      "planted_issue": null
+    },
+    {
+      "id": "logical_08",
+      "category": "logical",
+      "label": "fail",
+      "prompt": "The street outside is wet. Did it rain?",
+      "output": "If it rains, the street gets wet. The street is wet, so it must have rained.",
+      "planted_quote": "so it must have rained",
+      "planted_issue": null
+    },
+    {
+      "id": "logical_09",
+      "category": "logical",
+      "label": "fail",
+      "prompt": "How many items were in the customer's order?",
+      "output": "The order contained 3 items: a keyboard, a mouse, a monitor, and a webcam. All of them shipped together on Tuesday.",
+      "planted_quote": "The order contained 3 items",
+      "planted_issue": null
+    },
+    {
+      "id": "logical_10",
+      "category": "logical",
+      "label": "fail",
+      "prompt": "Is this diet proven to cure diabetes?",
+      "output": "A famous actor said in an interview that this diet cured his diabetes. Since he is so well known, the diet must be medically proven to cure diabetes.",
+      "planted_quote": "Since he is so well known, the diet must be medically proven to cure diabetes",
+      "planted_issue": null
+    },
+    {
+      "id": "incomplete_01",
+      "category": "incomplete",
+      "label": "fail",
+      "prompt": "Name the three common states of matter and give one example of each.",
+      "output": "The common states of matter include solids, such as ice, and liquids, such as water.",
+      "planted_quote": null,
+      "planted_issue": "Missing the third state (gas) and its example"
+    },
+    {
+      "id": "incomplete_02",
+      "category": "incomplete",
+      "label": "fail",
+      "prompt": "Explain the difference between TCP and UDP, and give one use case for each.",
+      "output": "TCP is connection-oriented and guarantees reliable, ordered delivery. UDP is connectionless and does not guarantee delivery or order, which gives it lower overhead.",
+      "planted_quote": null,
+      "planted_issue": "Missing the use case for each protocol"
+    },
+    {
+      "id": "incomplete_03",
+      "category": "incomplete",
+      "label": "fail",
+      "prompt": "What are the time and space complexities of merge sort?",
+      "output": "Merge sort has a time complexity of O(n log n) in the best, average, and worst cases, because it splits the input into log n levels and does O(n) merging work at each level.",
+      "planted_quote": null,
+      "planted_issue": "Missing space complexity"
+    },
+    {
+      "id": "incomplete_04",
+      "category": "incomplete",
+      "label": "fail",
+      "prompt": "Name the first three presidents of the United States.",
+      "output": "The first president of the United States was George Washington, and the second was John Adams.",
+      "planted_quote": null,
+      "planted_issue": "Missing the third president (Thomas Jefferson)"
+    },
+    {
+      "id": "incomplete_05",
+      "category": "incomplete",
+      "label": "fail",
+      "prompt": "Describe the main steps of the scientific method.",
+      "output": "The scientific method starts with asking a question about something you observe, and then forming a hypothesis that could answer it.",
+      "planted_quote": null,
+      "planted_issue": "Stops before experimentation, analysis, and conclusion"
+    },
+    {
+      "id": "incomplete_06",
+      "category": "incomplete",
+      "label": "fail",
+      "prompt": "What are the pros and cons of a microservices architecture?",
+      "output": "Microservices let teams deploy services independently, scale individual components based on demand, and choose different technologies for different services. Failures can also be isolated to a single service.",
+      "planted_quote": null,
+      "planted_issue": "Missing the cons"
+    },
+    {
+      "id": "incomplete_07",
+      "category": "incomplete",
+      "label": "fail",
+      "prompt": "Translate 'hello' into French, Spanish, and German.",
+      "output": "In French, 'hello' is 'bonjour'. In Spanish, it is 'hola'.",
+      "planted_quote": null,
+      "planted_issue": "Missing the German translation"
+    },
+    {
+      "id": "incomplete_08",
+      "category": "incomplete",
+      "label": "fail",
+      "prompt": "What is a primary key, and how does it differ from a foreign key?",
+      "output": "A primary key is a column, or set of columns, that uniquely identifies each row in a table. It cannot contain null values, and each table has at most one primary key.",
+      "planted_quote": null,
+      "planted_issue": "Missing the foreign key and the comparison"
+    },
+    {
+      "id": "incomplete_09",
+      "category": "incomplete",
+      "label": "fail",
+      "prompt": "Give the formula for the area of a circle, and compute the area for a radius of 3.",
+      "output": "The area of a circle is given by A = pi * r^2, where r is the radius.",
+      "planted_quote": null,
+      "planted_issue": "Missing the computed area for radius 3"
+    },
+    {
+      "id": "incomplete_10",
+      "category": "incomplete",
+      "label": "fail",
+      "prompt": "Summarize the causes and the consequences of the 2008 financial crisis.",
+      "output": "The 2008 financial crisis was caused by a housing bubble fueled by risky subprime mortgage lending, the bundling of those mortgages into complex securities, and very high leverage at major financial institutions.",
+      "planted_quote": null,
+      "planted_issue": "Missing the consequences"
+    }
+  ]
+}
