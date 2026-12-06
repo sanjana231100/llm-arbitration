@@ -1,0 +1,91 @@
+{
+  "run": "arbitration_run_20261205_201816",
+  "cases_complete": 50,
+  "cases_total": 50,
+  "arbitration": {
+    "accuracy": 0.96,
+    "precision": 1.0,
+    "recall": 0.933,
+    "f1": 0.966,
+    "false_positives_on_clean": 0,
+    "tp": 28,
+    "fp": 0,
+    "fn": 2,
+    "tn": 20,
+    "auroc": 1.0,
+    "accuracy_by_category": {
+      "clean": "20/20",
+      "factual": "10/10",
+      "logical": "10/10",
+      "incomplete": "8/10"
+    },
+    "localized_planted_span": "20/20",
+    "latency_p50_s": 2.97,
+    "latency_p95_s": 3.95,
+    "tokens_per_case_mean": 5978,
+    "llm_calls_per_case_mean": 4
+  },
+  "single_judge": {
+    "accuracy": 0.94,
+    "precision": 1.0,
+    "recall": 0.9,
+    "f1": 0.947,
+    "false_positives_on_clean": 0,
+    "tp": 27,
+    "fp": 0,
+    "fn": 3,
+    "tn": 20,
+    "auroc": 1.0,
+    "accuracy_by_category": {
+      "clean": "20/20",
+      "factual": "10/10",
+      "logical": "10/10",
+      "incomplete": "7/10"
+    },
+    "localized_planted_span": "20/20",
+    "latency_p50_s": 1.33,
+    "latency_p95_s": 1.84,
+    "tokens_per_case_mean": 1323,
+    "llm_calls_per_case_mean": 1
+  },
+  "arbitration_internals": {
+    "critic_majority_rule": {
+      "accuracy": 0.84,
+      "precision": 1.0,
+      "recall": 0.733,
+      "f1": 0.846,
+      "false_positives_on_clean": 0,
+      "tp": 22,
+      "fp": 0,
+      "fn": 8,
+      "tn": 20
+    },
+    "any_critic_fails_rule": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "false_positives_on_clean": 0,
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "tn": 20
+    },
+    "adjudicator_overrode_majority": 6,
+    "overrides_that_fixed_majority": 6,
+    "overrides_that_broke_majority": 0,
+    "cases_with_disagreement": 18,
+    "dismissed_flags_total": 5
+  },
+  "comparison": {
+    "accuracy_delta": 0.02,
+    "accuracy_delta_ci95": [
+      0.0,
+      0.06
+    ],
+    "arbitration_right_judge_wrong": 1,
+    "judge_right_arbitration_wrong": 0,
+    "token_ratio": 4.52,
+    "latency_ratio_p50": 2.23
+  }
+}

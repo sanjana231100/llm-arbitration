@@ -1,0 +1,11 @@
+{
+  "started": "2026-12-05T20:18:16.665564",
+  "models": {
+    "factual": "openai/gpt-oss-120b",
+    "logical": "qwen/qwen3.8-27b",
+    "completeness": "openai/gpt-oss-20b",
+    "adjudicator": "openai/gpt-oss-120b",
+    "single_judge": "openai/gpt-oss-120b"
+  },
+  "pass_threshold": 6
+}
