@@ -56,15 +56,15 @@ Compared against a single LLM judge (GPT-OSS 120B with one combined prompt) on a
 | Metric | Arbitration | Single judge |
 |---|---|---|
 | Accuracy | 0.96 | 0.94 |
-| Recall on flawed outputs | 0.93 | 0.90 |
+| Recall on flawed outputs | 0.933 | 0.9 |
 | False alarms on correct outputs | 0/20 | 0/20 |
-| Planted flaw quoted exactly | 20/20 | 20/20 |
+| Planted span localized | 20/20 | 20/20 |
 | Latency p50 | 2.97 s | 1.33 s |
 | Tokens per case | 5,978 | 1,323 |
 
 - Both systems caught every factual and logical error. The only difference came from incomplete answers (8/10 vs 7/10), and the accuracy gap is not statistically significant (95% CI 0.00 to 0.06).
 - Inside the system, a plain majority vote of the critics scored 0.84. The adjudicator overrode the majority 6 times and was right all 6 times.
-- Arbitration costs about 4.5x the tokens and 2.2x the latency of a single judge.
+- Arbitration costs 4.52x the tokens and 2.23x the p50 latency of a single judge.
 
 Full results: `eval/results/arbitration_run_20261205_201816/report.md`. To rerun:
 
@@ -99,6 +99,8 @@ The arbitration engine is exposed as an MCP-compatible tool server. Claude Deskt
 | GET | /v1/analytics | Critic behavior stats |
 | GET | /docs | Interactive OpenAPI documentation |
 
+These routes are the FastAPI app. Locally that is uvicorn on port 8000. On the Hugging Face Space, `start.sh` starts that API on port 8000 and Streamlit on port 7860. The Space publishes 7860 (`app_port` above), so the public app is the Streamlit UI. The UI calls the API at `http://localhost:8000` inside the container.
+
 ## Local setup
 
 ```bash
@@ -123,8 +125,11 @@ python mcp_server/server.py
 ## Docker
 
 ```bash
+touch arbitration_audit.db
 docker compose up
 ```
+
+Compose bind-mounts `arbitration_audit.db`. The API creates the schema on startup. Touch the file first on a fresh clone so Docker mounts a file instead of creating a directory.
 
 ## W&B analytics
 
