@@ -1,0 +1,7 @@
+# Lenient: syntax errors and undefined names. Leave style alone.
+target-version = "py312"
+line-length = 120
+
+[lint]
+select = ["E9", "F"]
+ignore = ["F401", "F541"]
