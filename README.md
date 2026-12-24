@@ -15,7 +15,7 @@ app_port: 7860
 
 Three critics score an LLM answer in parallel. A disagreement check compares those scores, and an adjudicator writes one verdict: a 1-10 score, confirmed issues, and flags it dismisses.
 
-On the 50-case run [`arbitration_run_20261205_201816`](eval/results/arbitration_run_20261205_201816/report.md), the adjudicator was right on 48 cases (accuracy 0.96), a single judge on the same model was right on 47 (0.94), and a critic-majority baseline was right on 42 (0.84). The adjudicator overrode that majority 6 times. All 6 fixes matched the label, and none of the overrides broke a majority that was already right.
+On the 50-case run [`arbitration_run_20261205_201816`](eval/results/arbitration_run_20261205_201816/report.md), the adjudicator was right on 48 cases (accuracy 0.96, bootstrap 95% CI 0.900 to 1.000), a single judge on the same model was right on 47 (0.94, CI 0.860 to 1.000), and a critic-majority baseline was right on 42 (0.84, CI 0.740 to 0.940). The adjudicator overrode that majority 6 times. All 6 fixes matched the label, and none of the overrides broke a majority that was already right.
 
 ## Results
 
@@ -42,9 +42,64 @@ On the 50-case run [`arbitration_run_20261205_201816`](eval/results/arbitration_
 | logical | 10/10 | 10/10 |
 | incomplete | 8/10 | 7/10 |
 
-Accuracy difference (arbitration - judge): +0.020, 95% CI (0.0, 0.06). Arbitration right and judge wrong: 1. Judge right and arbitration wrong: 0.
+Accuracy difference (arbitration - judge): +0.020, paired bootstrap 95% CI (0.000, 0.060). Arbitration right and judge wrong: 1. Judge right and arbitration wrong: 0. Exact McNemar p = 1.0. That interval includes 0, so the one-case gap is not significant on N=50. The two accuracy intervals also overlap.
 
 Inside the arbitration run: critic majority accuracy 0.84, any-critic-fails accuracy 1.0. The adjudicator overrode the critic majority 6 times (6 fixed it, 0 broke it). Cases with a critic disagreement: 18. Dismissed flags: 5.
+
+### Bootstrap intervals and paired tests
+
+`eval/analyze_uncertainty.py` recomputes these numbers from the saved labels and `progress.jsonl`. It uses 10,000 bootstrap resamples of the 50 cases, seed 7, and the percentile interval at indices `int(0.025 * 10000)` and `int(0.975 * 10000)`. Paired differences reuse the same resampled cases. McNemar p-values are the two-sided exact binomial test on the discordant pairs. Critics are scored from the recorded pass/fail verdict.
+
+| Method | Correct | Accuracy | Bootstrap 95% CI |
+|---|---|---|---|
+| Adjudicator | 48/50 | 0.960 | (0.900, 1.000) |
+| Single judge | 47/50 | 0.940 | (0.860, 1.000) |
+| Critic majority | 42/50 | 0.840 | (0.740, 0.940) |
+| Factual critic | 41/50 | 0.820 | (0.700, 0.920) |
+| Logical critic | 40/50 | 0.800 | (0.680, 0.900) |
+| Completeness critic | 49/50 | 0.980 | (0.940, 1.000) |
+
+| Comparison | Difference | Paired 95% CI | Discordant pairs | McNemar exact p |
+|---|---|---|---|---|
+| Adjudicator - majority | +0.120 | (0.040, 0.220) | 6 vs 0 | 0.03125 |
+| Adjudicator - single judge | +0.020 | (0.000, 0.060) | 1 vs 0 | 1.0 |
+| Adjudicator - factual critic | +0.140 | (0.060, 0.240) | 7 vs 0 | 0.015625 |
+| Adjudicator - logical critic | +0.160 | (0.060, 0.260) | 8 vs 0 | 0.0078125 |
+| Adjudicator - completeness critic | -0.020 | (-0.100, 0.040) | 1 vs 2 | 1.0 |
+| Single judge - majority | +0.100 | (0.020, 0.200) | 5 vs 0 | 0.0625 |
+
+On N=50, the adjudicator is ahead of critic majority, the factual critic, and the logical critic: each paired interval excludes 0 and each McNemar p-value is below 0.05. The adjudicator versus single judge interval includes 0, and those two accuracy intervals overlap. The adjudicator versus completeness critic interval includes 0, McNemar p = 1.0, and the accuracy intervals overlap. Single judge versus majority has a paired interval that excludes 0, but McNemar p = 0.0625, so that gap is not treated as significant here. Marginal accuracy intervals for majority and the adjudicator also overlap, even though the paired interval for that difference does not.
+
+### Calibration
+
+Saved outputs do not include a probability that the pass/fail decision is correct. Scores are integers from 1 to 10 for answer quality. Adjudicator confidence is categorical (`low`, `medium`, `high`). Critics record a score and a verdict. Probability ECE is therefore not computed from those fields.
+
+Critic majority does have a recorded vote share. Fail-vote share `k/3` is treated as P(fail). The predicted class is fail when at least two critics say fail. Confidence in that class is 2/3 on a 2-1 vote and 1 on a 3-0 vote. ECE uses one bin per distinct confidence:
+
+`ECE = sum_b (|B_b| / n) * |acc(B_b) - conf(B_b)|`
+
+| Bin | n | Accuracy | Mean confidence | Gap |
+|---|---|---|---|---|
+| confidence 2/3 | 12 | 0.333 | 0.667 | 0.333 |
+| confidence 1 | 38 | 1.000 | 1.000 | 0.000 |
+
+Majority ECE on these 50 cases is 0.080. The 2-1 votes were right on 4 of 12 cases.
+
+Adjudicator confidence reliability, using the recorded categorical field:
+
+| Confidence | Correct | Accuracy |
+|---|---|---|
+| low | 0/0 | n/a |
+| medium | 4/4 | 1.000 |
+| high | 44/46 | 0.957 |
+
+Both adjudicator misses were labeled `high`. Score-bin reliability tables for the adjudicator, the single judge, and each critic are printed by the analysis script. Those tables group cases by the integer score and report how often the pass/fail rule matched the label.
+
+Reproduce both analyses offline, with no API calls:
+
+```bash
+python eval/analyze_uncertainty.py
+```
 
 Cost against the single judge: 4.52x tokens, 2.23x p50 latency.
 
@@ -157,13 +212,13 @@ The script disables the Ollama fallback, so the published scores are from the Gr
 python eval/run_benchmark.py --fresh --pace 60
 ```
 
-The tables above are from run `arbitration_run_20261205_201816` (started 2026-12-05).
+The tables above are from run `arbitration_run_20261205_201816` (started 2026-12-05). Bootstrap intervals and calibration for that same saved run are reproduced with `python eval/analyze_uncertainty.py`.
 
 ## Limitations and next steps
 
-The gain over the single judge is one case: 48/50 versus 47/50, difference +0.020, 95% CI (0.0, 0.06). That interval includes 0.0. Both sides scored 20/20 on clean outputs (0 false positives), 10/10 on factual errors, and 10/10 on logical errors. The only category split is incomplete answers, 8/10 versus 7/10.
+The gain over the single judge is one case: 48/50 versus 47/50, difference +0.020, paired bootstrap 95% CI (0.000, 0.060), McNemar p = 1.0. That interval includes 0.0. Both sides scored 20/20 on clean outputs (0 false positives), 10/10 on factual errors, and 10/10 on logical errors. The only category split is incomplete answers, 8/10 versus 7/10.
 
-On this set, any-critic-fails scored 1.0, which is higher than the adjudicator. The majority baseline scored 0.84. The 6 overrides all moved a wrong majority onto the label.
+On this set, any-critic-fails scored 1.0, which is higher than the adjudicator. The completeness critic scored 49/50. The majority baseline scored 0.84. The 6 overrides all moved a wrong majority onto the label. The paired interval for adjudicator minus majority excludes 0, and McNemar p = 0.03125. Scores and the adjudicator confidence label are not probabilities, so the only ECE reported here is the majority vote-share ECE of 0.080.
 
 These are 50 constructed items, not a public benchmark set. The single judge uses the adjudicator's model, so the comparison is the pipeline against one combined prompt. Live API calls can still fall back to Ollama. This run disabled that fallback, so the numbers above are Groq only.
 
