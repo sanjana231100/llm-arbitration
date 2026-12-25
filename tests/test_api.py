@@ -141,3 +141,29 @@ def test_optional_prompt_is_omitted(client):
     )
     assert response.status_code == 200
     assert client.graph.calls[0]["original_prompt"] is None
+
+
+def test_adjudication_mode_is_optional_and_validated(client):
+    omitted = client.post(
+        "/v1/arbitrate",
+        json={"llm_output": "Paris is the capital of France today."},
+    )
+    assert omitted.status_code == 200
+
+    requested = client.post(
+        "/v1/arbitrate",
+        json={
+            "llm_output": "Paris is the capital of France today.",
+            "adjudication_mode": "on_disagreement",
+        },
+    )
+    assert requested.status_code == 200
+
+    rejected = client.post(
+        "/v1/arbitrate",
+        json={
+            "llm_output": "Paris is the capital of France today.",
+            "adjudication_mode": "sometimes",
+        },
+    )
+    assert rejected.status_code == 422

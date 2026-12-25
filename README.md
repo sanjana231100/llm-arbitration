@@ -103,6 +103,41 @@ python eval/analyze_uncertainty.py
 
 Cost against the single judge: 4.52x tokens, 2.23x p50 latency.
 
+### Escalate only on disagreement
+
+The default pipeline still runs the adjudicator on every case. `adjudication_mode=on_disagreement` runs the adjudicator only when the three critic pass/fail verdicts are not unanimous. When they agree, the verdict uses that shared pass/fail and the median critic score, and the adjudicator call is skipped.
+
+The comparison below is an offline replay of the same saved 50-case run `arbitration_run_20261205_201816`. Critic reports and adjudicator scores are the ones already recorded in `progress.jsonl`. No new cases and no new model calls.
+
+| Method | Correct | Accuracy | Bootstrap 95% CI |
+|---|---|---|---|
+| Escalate only on disagreement | 48/50 | 0.960 | (0.900, 1.000) |
+| Always-on adjudicator | 48/50 | 0.960 | (0.900, 1.000) |
+| Single judge | 47/50 | 0.940 | (0.860, 1.000) |
+| Critic majority | 42/50 | 0.840 | (0.740, 0.940) |
+
+Escalate-only and the always-on adjudicator made the same pass/fail decision on all 50 cases. Both missed `incomplete_02` and `incomplete_03`. Escalate-only minus always-on: +0.000, paired 95% CI (0.000, 0.000), McNemar p = 1.0. Escalate-only minus single judge: +0.020, CI (0.000, 0.060), 1 vs 0, McNemar p = 1.0. Escalate-only minus critic majority: +0.120, CI (0.040, 0.220), 6 vs 0, McNemar p = 0.03125.
+
+Critics agreed on 38 cases and disagreed on 12, so the adjudicator would run on 12/50 cases. LLM calls on the saved always-on run were 4 per case. Skipping the adjudicator on the 38 agreement cases gives 162 calls, 3.24 per case.
+
+The saved run recorded tokens and latency for the full always-on pipeline and for the single judge. It did not record tokens or latency for each call, so escalate-only token usage and latency cannot be computed from this run.
+
+| Recorded cost | Always-on adjudicator | Single judge |
+|---|---|---|
+| Tokens per case | 5978 | 1323 |
+| Latency p50 (s) | 2.97 | 1.33 |
+| Latency p95 (s) | 3.95 | 1.84 |
+| LLM calls per case | 4 | 1 |
+
+Always-on recorded cost split by the escalate-only agreement rule, still including the adjudicator call on every case:
+
+| Critics | n | Tokens per case | Latency p50 (s) | Latency p95 (s) | LLM calls per case |
+|---|---|---|---|---|---|
+| Agree | 38 | 5955 | 2.87 | 3.95 | 4 |
+| Disagree | 12 | 6050 | 3.11 | 3.92 | 4 |
+
+Request the mode with `ADJUDICATION_MODE=on_disagreement`, or with `"adjudication_mode": "on_disagreement"` on `POST /v1/arbitrate`.
+
 ## Live demo
 
 [huggingface.co/spaces/sanjana231100/llm-arbitration](https://huggingface.co/spaces/sanjana231100/llm-arbitration)
@@ -129,7 +164,7 @@ streamlit run ui/app.py
 
 | Method | Path | What it does |
 |---|---|---|
-| POST | `/v1/arbitrate` | Score one output |
+| POST | `/v1/arbitrate` | Score one output. Optional `adjudication_mode` is `always` (default) or `on_disagreement` |
 | POST | `/v1/arbitrate/batch` | Score up to 20 outputs |
 | GET | `/v1/arbitrations/{id}` | Fetch a stored verdict |
 | GET | `/v1/analytics` | Critic scores and disagreement counts |
@@ -212,7 +247,7 @@ The script disables the Ollama fallback, so the published scores are from the Gr
 python eval/run_benchmark.py --fresh --pace 60
 ```
 
-The tables above are from run `arbitration_run_20261205_201816` (started 2026-12-05). Bootstrap intervals and calibration for that same saved run are reproduced with `python eval/analyze_uncertainty.py`.
+The tables above are from run `arbitration_run_20261205_201816` (started 2026-12-05). Bootstrap intervals, calibration, and the escalate-only comparison for that same saved run are reproduced with `python eval/analyze_uncertainty.py`. A live benchmark defaults to always-on adjudication. `--adjudication-mode on_disagreement` runs the skip path.
 
 ## Limitations and next steps
 

@@ -7,6 +7,20 @@ from .critics.logical import run_logical_critic
 from .critics.completeness import run_completeness_critic
 from .adjudicator import run_adjudicator
 from .config import get_settings
+from .consensus import consensus_verdict, critic_reports, critics_agree
+
+ADJUDICATION_ALWAYS = "always"
+ADJUDICATION_ON_DISAGREEMENT = "on_disagreement"
+ADJUDICATION_MODES = (ADJUDICATION_ALWAYS, ADJUDICATION_ON_DISAGREEMENT)
+
+
+def resolve_adjudication_mode(mode: str | None = None) -> str:
+    resolved = mode if mode is not None else get_settings().adjudication_mode
+    if resolved not in ADJUDICATION_MODES:
+        raise ValueError(
+            f"adjudication_mode must be one of {ADJUDICATION_MODES}, got {resolved!r}"
+        )
+    return resolved
 
 
 def _run_factual(state: ArbitrationState) -> dict:
@@ -76,6 +90,13 @@ def _detect_disagreements(state: ArbitrationState) -> dict:
     }
 
 
+def _route_after_critics(state: ArbitrationState) -> str:
+    mode = resolve_adjudication_mode(state.get("adjudication_mode"))
+    if mode == ADJUDICATION_ON_DISAGREEMENT and critics_agree(critic_reports(state)):
+        return "consensus"
+    return "adjudicator"
+
+
 def _run_adjudicator(state: ArbitrationState) -> dict:
     verdict = run_adjudicator(
         llm_output=state["llm_output"],
@@ -85,7 +106,14 @@ def _run_adjudicator(state: ArbitrationState) -> dict:
         disagreements=state["disagreements"],
         original_prompt=state.get("original_prompt"),
     )
-    return {"verdict": verdict}
+    return {"verdict": verdict, "escalated": True}
+
+
+def _run_consensus(state: ArbitrationState) -> dict:
+    return {
+        "verdict": consensus_verdict(critic_reports(state)),
+        "escalated": False,
+    }
 
 
 def build_graph():
@@ -96,6 +124,7 @@ def build_graph():
     graph.add_node("completeness_critic", _run_completeness)
     graph.add_node("detect_disagreements", _detect_disagreements)
     graph.add_node("adjudicator", _run_adjudicator)
+    graph.add_node("consensus", _run_consensus)
 
     graph.add_edge("__start__", "factual_critic")
     graph.add_edge("__start__", "logical_critic")
@@ -105,8 +134,13 @@ def build_graph():
     graph.add_edge("logical_critic", "detect_disagreements")
     graph.add_edge("completeness_critic", "detect_disagreements")
 
-    graph.add_edge("detect_disagreements", "adjudicator")
+    graph.add_conditional_edges(
+        "detect_disagreements",
+        _route_after_critics,
+        {"adjudicator": "adjudicator", "consensus": "consensus"},
+    )
     graph.add_edge("adjudicator", END)
+    graph.add_edge("consensus", END)
 
     return graph.compile()
 

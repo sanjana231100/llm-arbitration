@@ -16,6 +16,8 @@ def _state(prompt="What is the capital of France?"):
         "disagreements": None,
         "verdict": None,
         "arbitration_id": None,
+        "adjudication_mode": None,
+        "escalated": None,
     }
 
 
@@ -75,6 +77,7 @@ def test_fanout_runs_three_critics_then_adjudicator(monkeypatch):
     }
     assert result["verdict"].summary == "Settled."
     assert result["disagreements"] == handed["disagreements"]
+    assert result["escalated"] is True
 
 
 def test_second_run_gets_a_new_arbitration_id(monkeypatch):
@@ -108,6 +111,36 @@ def test_disagreement_at_exact_threshold():
         "Factual Accuracy Critic scored 8 but Logical Consistency Critic scored 5 (delta=3)"
     )
     assert all(isinstance(item, Disagreement) for item in found)
+
+
+def test_default_mode_still_adjudicates_when_critics_agree(monkeypatch):
+    _, adjudicator_calls = _patch_critics(monkeypatch, (8, 8, 9))
+    result = arbitration_graph.invoke(_state())
+    assert len(adjudicator_calls) == 1
+    assert result["verdict"].summary == "Settled."
+    assert result["escalated"] is True
+
+
+def test_on_disagreement_skips_adjudicator_when_critics_agree(monkeypatch):
+    _, adjudicator_calls = _patch_critics(monkeypatch, (8, 7, 9))
+    state = _state()
+    state["adjudication_mode"] = "on_disagreement"
+    result = arbitration_graph.invoke(state)
+    assert adjudicator_calls == []
+    assert result["escalated"] is False
+    assert result["verdict"].overall_score == 8
+    assert result["verdict"].confidence.value == "high"
+    assert "All three critics returned pass" in result["verdict"].summary
+
+
+def test_on_disagreement_runs_adjudicator_when_verdicts_split(monkeypatch):
+    _, adjudicator_calls = _patch_critics(monkeypatch, (9, 4, 8))
+    state = _state()
+    state["adjudication_mode"] = "on_disagreement"
+    result = arbitration_graph.invoke(state)
+    assert len(adjudicator_calls) == 1
+    assert result["escalated"] is True
+    assert result["verdict"].summary == "Settled."
 
 
 def test_scores_inside_threshold_are_not_disagreements():

@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field
 from enum import Enum
-from typing import Optional
+from typing import Literal, Optional
 import uuid
 
 
@@ -71,6 +71,14 @@ class ArbitrationVerdict(BaseModel):
 class ArbitrateRequest(BaseModel):
     llm_output: str = Field(min_length=10, description="The LLM output to arbitrate")
     original_prompt: Optional[str] = Field(default=None, description="The prompt that generated this output")
+    adjudication_mode: Optional[Literal["always", "on_disagreement"]] = Field(
+        default=None,
+        description=(
+            "always runs the adjudicator on every case. "
+            "on_disagreement runs the adjudicator only when the critic pass/fail verdicts differ. "
+            "Omitted values use ADJUDICATION_MODE, which defaults to always."
+        ),
+    )
 
 
 class ArbitrateResponse(BaseModel):
