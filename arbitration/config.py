@@ -14,6 +14,8 @@ class Settings(BaseSettings):
 
     disagreement_threshold: int = 3
 
+    adjudication_mode: str = "always"
+
     log_level: str = "INFO"
 
     class Config:

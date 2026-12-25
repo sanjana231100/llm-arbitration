@@ -15,3 +15,7 @@ class ArbitrationState(TypedDict):
     verdict: Optional[ArbitrationVerdict]
 
     arbitration_id: Optional[str]
+
+    adjudication_mode: Optional[str]
+
+    escalated: Optional[bool]

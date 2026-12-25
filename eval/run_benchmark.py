@@ -7,6 +7,7 @@ Run from the project root:
     python eval/run_benchmark.py --fresh      # start a new run
     python eval/run_benchmark.py --limit 5    # quick check on the first 5 cases
     python eval/run_benchmark.py --pace 60    # pause 60s between cases to stay under Groq's per-minute limit
+    python eval/run_benchmark.py --adjudication-mode on_disagreement
     python eval/run_benchmark.py --report eval/results/arbitration_run_XXXX
 
 Both systems see the same prompt and output. A case is predicted "fail" when the final
@@ -46,7 +47,7 @@ from groq import Groq
 from arbitration import adjudicator as adjudicator_module
 from arbitration.config import get_settings
 from arbitration.critics import completeness, factual, logical
-from arbitration.graph import arbitration_graph
+from arbitration.graph import arbitration_graph, resolve_adjudication_mode
 from arbitration.inference import CRITIC_MODELS
 from arbitration.schemas import CriticReport
 
@@ -181,11 +182,15 @@ def preflight():
     return True
 
 
-def run_system(case):
+def run_system(case, adjudication_mode="always"):
     def attempt():
         _reset_usage()
         start = time.perf_counter()
-        out = arbitration_graph.invoke({"llm_output": case["output"], "original_prompt": case["prompt"]})
+        out = arbitration_graph.invoke({
+            "llm_output": case["output"],
+            "original_prompt": case["prompt"],
+            "adjudication_mode": adjudication_mode,
+        })
         return out, time.perf_counter() - start
 
     state, latency = with_rate_limit(attempt)
@@ -204,6 +209,8 @@ def run_system(case):
             for c in critics
         ],
         "disagreements": len(state["disagreements"] or []),
+        "escalated": bool(state.get("escalated", True)),
+        "adjudication_mode": adjudication_mode,
         "latency_s": round(latency, 2),
         "usage": _read_usage(),
     }
@@ -403,7 +410,14 @@ def main():
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--report", metavar="RUN_DIR")
     parser.add_argument("--pace", type=float, default=0, help="seconds to pause between cases, outside the timer")
+    parser.add_argument(
+        "--adjudication-mode",
+        default="always",
+        choices=("always", "on_disagreement"),
+        help="always runs the adjudicator on every case; on_disagreement skips it when critics agree",
+    )
     args = parser.parse_args()
+    adjudication_mode = resolve_adjudication_mode(args.adjudication_mode)
 
     with open(CASES_PATH) as f:
         cases = json.load(f)["cases"]
@@ -431,7 +445,12 @@ def main():
         run_dir = os.path.join(RESULTS_DIR, f"arbitration_run_{datetime.now().strftime('%Y%m%d_%H%M%S')}")
         os.makedirs(run_dir, exist_ok=True)
         with open(os.path.join(run_dir, "meta.json"), "w") as f:
-            json.dump({"started": datetime.now().isoformat(), "models": MODELS, "pass_threshold": PASS_THRESHOLD}, f, indent=2)
+            json.dump({
+                "started": datetime.now().isoformat(),
+                "models": MODELS,
+                "pass_threshold": PASS_THRESHOLD,
+                "adjudication_mode": adjudication_mode,
+            }, f, indent=2)
         print(f"Starting {run_dir}")
 
     print("Checking Groq models...")
@@ -441,11 +460,15 @@ def main():
     done = load_progress(run_dir)
     progress_path = os.path.join(run_dir, "progress.jsonl")
     first = True
+    runners = (
+        ("arbitration", lambda case: run_system(case, adjudication_mode)),
+        ("single_judge", run_baseline),
+    )
     for case in cases:
         if args.pace and not first and any((case["id"], s) not in done for s in ("arbitration", "single_judge")):
             time.sleep(args.pace)
         first = False
-        for system, runner in (("arbitration", run_system), ("single_judge", run_baseline)):
+        for system, runner in runners:
             if (case["id"], system) in done:
                 continue
             print(f"[{case['id']}] {system}")

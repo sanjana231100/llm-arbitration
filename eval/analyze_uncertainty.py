@@ -14,6 +14,14 @@ the same resampled case indices for both methods.
 
 McNemar's test is the two-sided exact binomial test on the discordant pairs.
 
+Escalate-only-on-disagreement is scored from the same saved critic reports
+and adjudicator scores. Critics agree when all three recorded pass/fail
+verdicts are the same. On agreement, the mode uses that agreed verdict and
+skips the adjudicator. On disagreement, it uses the recorded adjudicator
+score. The saved run recorded tokens, latency, and LLM calls for the full
+always-on pipeline. It did not record per-call tokens or latency, so those
+quantities cannot be recomputed for the skip path.
+
 Calibration:
   Scores are integers from 1 to 10. They measure answer quality, not the
   probability that the pass/fail decision is correct. The adjudicator
@@ -42,6 +50,7 @@ import json
 import math
 import os
 import random
+import statistics
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -268,7 +277,22 @@ def collect_cases(cases, done):
             "majority_fail": n_fail_votes >= 2,
             "majority_fail_votes": n_fail_votes,
             "majority_fail_share": n_fail_votes / 3.0,
+            "critics_agree": len(set(critic_fail.values())) == 1,
+            "score_gap_disagreements": arb["disagreements"],
+            "arbitration_latency_s": arb["latency_s"],
+            "arbitration_tokens": arb["usage"]["prompt"] + arb["usage"]["completion"],
+            "arbitration_calls": arb["usage"]["calls"],
+            "single_judge_latency_s": judge["latency_s"],
+            "single_judge_tokens": judge["usage"]["prompt"] + judge["usage"]["completion"],
+            "single_judge_calls": judge["usage"]["calls"],
         })
+        row = rows[-1]
+        if row["critics_agree"]:
+            row["escalate_only_fail"] = next(iter(critic_fail.values()))
+            row["escalate_only_calls"] = 3
+        else:
+            row["escalate_only_fail"] = row["adjudicator_fail"]
+            row["escalate_only_calls"] = 4
     return rows
 
 
@@ -290,6 +314,7 @@ def analyze(cases, done, n_boot=N_BOOT, seed=SEED):
         "adjudicator": _correct(rows, "adjudicator_fail"),
         "single_judge": _correct(rows, "single_judge_fail"),
         "critic_majority": _correct(rows, "majority_fail"),
+        "escalate_only": _correct(rows, "escalate_only_fail"),
         "factual_critic": _correct_critic(rows, "factual_critic"),
         "logical_critic": _correct_critic(rows, "logical_critic"),
         "completeness_critic": _correct_critic(rows, "completeness_critic"),
@@ -307,6 +332,9 @@ def analyze(cases, done, n_boot=N_BOOT, seed=SEED):
         ("adjudicator", "logical_critic"),
         ("adjudicator", "completeness_critic"),
         ("single_judge", "critic_majority"),
+        ("escalate_only", "adjudicator"),
+        ("escalate_only", "single_judge"),
+        ("escalate_only", "critic_majority"),
     )
     comparisons = {}
     for a, b in pairs:
@@ -398,6 +426,83 @@ def analyze(cases, done, n_boot=N_BOOT, seed=SEED):
         "accuracy": accuracy_cis,
         "comparisons": comparisons,
         "calibration": calibration,
+        "escalation": escalation_summary(rows),
+    }
+
+
+def _mean(values):
+    values = list(values)
+    return sum(values) / len(values)
+
+
+def _median(values):
+    return statistics.median(values)
+
+
+def _p95(values):
+    ordered = sorted(values)
+    return ordered[int(0.95 * (len(ordered) - 1))]
+
+
+def _subset_cost(rows):
+    if not rows:
+        return None
+    tokens = [row["arbitration_tokens"] for row in rows]
+    latency = [row["arbitration_latency_s"] for row in rows]
+    calls = [row["arbitration_calls"] for row in rows]
+    return {
+        "n": len(rows),
+        "tokens_per_case_mean": _mean(tokens),
+        "latency_p50_s": _median(latency),
+        "latency_p95_s": _p95(latency),
+        "llm_calls_per_case_mean": _mean(calls),
+    }
+
+
+def escalation_summary(rows):
+    agreed = [row for row in rows if row["critics_agree"]]
+    escalated = [row for row in rows if not row["critics_agree"]]
+    arb_tokens = [row["arbitration_tokens"] for row in rows]
+    arb_latency = [row["arbitration_latency_s"] for row in rows]
+    judge_tokens = [row["single_judge_tokens"] for row in rows]
+    judge_latency = [row["single_judge_latency_s"] for row in rows]
+    return {
+        "agreement_rule": "all three critics share the same pass/fail verdict",
+        "n_agreed": len(agreed),
+        "n_escalated": len(escalated),
+        "n_cases": len(rows),
+        "per_call_tokens_recorded": False,
+        "per_call_latency_recorded": False,
+        "notes": (
+            "The saved run recorded tokens, latency, and LLM calls for the "
+            "always-on pipeline (three critics plus the adjudicator) and for "
+            "the single judge. It did not record tokens or latency for each "
+            "call, so escalate-only token usage and latency cannot be computed "
+            "from this run. LLM calls for escalate-only are 3 when critics "
+            "agree and 4 when the adjudicator runs, matching the recorded "
+            "always-on count of 4 calls per case."
+        ),
+        "always_on": {
+            "tokens_per_case_mean": _mean(arb_tokens),
+            "latency_p50_s": _median(arb_latency),
+            "latency_p95_s": _p95(arb_latency),
+            "llm_calls_per_case_mean": _mean(row["arbitration_calls"] for row in rows),
+        },
+        "single_judge": {
+            "tokens_per_case_mean": _mean(judge_tokens),
+            "latency_p50_s": _median(judge_latency),
+            "latency_p95_s": _p95(judge_latency),
+            "llm_calls_per_case_mean": _mean(row["single_judge_calls"] for row in rows),
+        },
+        "escalate_only_calls": {
+            "llm_calls_total": sum(row["escalate_only_calls"] for row in rows),
+            "llm_calls_per_case_mean": _mean(row["escalate_only_calls"] for row in rows),
+        },
+        "always_on_recorded_cost_when_critics_agree": _subset_cost(agreed),
+        "always_on_recorded_cost_when_critics_disagree": _subset_cost(escalated),
+        "score_gap_disagreement_cases": sum(
+            1 for row in rows if row["score_gap_disagreements"] > 0
+        ),
     }
 
 
@@ -459,6 +564,50 @@ def format_report(result):
                 f"pred_fail={row['predicted_fail']}, label_fail={row['label_fail']}, "
                 f"correct={row['n_correct']}/{row['n']}"
             )
+
+    esc = result["escalation"]
+    lines += [
+        "",
+        "Escalate only on disagreement",
+        f"  agreement rule: {esc['agreement_rule']}",
+        f"  decided by critic agreement: {esc['n_agreed']}/{esc['n_cases']}",
+        f"  escalated to the adjudicator: {esc['n_escalated']}/{esc['n_cases']}",
+        f"  {esc['notes']}",
+        (
+            f"  always-on recorded tokens/case mean: "
+            f"{esc['always_on']['tokens_per_case_mean']:.0f}, "
+            f"latency p50 {esc['always_on']['latency_p50_s']:.2f}s, "
+            f"p95 {esc['always_on']['latency_p95_s']:.2f}s, "
+            f"calls {esc['always_on']['llm_calls_per_case_mean']:.2f}"
+        ),
+        (
+            f"  single judge recorded tokens/case mean: "
+            f"{esc['single_judge']['tokens_per_case_mean']:.0f}, "
+            f"latency p50 {esc['single_judge']['latency_p50_s']:.2f}s, "
+            f"p95 {esc['single_judge']['latency_p95_s']:.2f}s, "
+            f"calls {esc['single_judge']['llm_calls_per_case_mean']:.2f}"
+        ),
+        (
+            f"  escalate-only LLM calls: {esc['escalate_only_calls']['llm_calls_total']} "
+            f"total, {esc['escalate_only_calls']['llm_calls_per_case_mean']:.2f} per case"
+        ),
+        (
+            f"  score-gap disagreement cases (delta >= threshold): "
+            f"{esc['score_gap_disagreement_cases']}"
+        ),
+    ]
+    for label, key in (
+        ("critics agree", "always_on_recorded_cost_when_critics_agree"),
+        ("critics disagree", "always_on_recorded_cost_when_critics_disagree"),
+    ):
+        cost = esc[key]
+        lines.append(
+            f"  always-on recorded cost when {label}: n={cost['n']}, "
+            f"tokens/case mean {cost['tokens_per_case_mean']:.0f}, "
+            f"latency p50 {cost['latency_p50_s']:.2f}s, "
+            f"p95 {cost['latency_p95_s']:.2f}s, "
+            f"calls {cost['llm_calls_per_case_mean']:.2f}"
+        )
     return "\n".join(lines) + "\n"
 
 

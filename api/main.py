@@ -6,7 +6,7 @@ from arbitration.schemas import (
     BatchArbitrateRequest,
     BatchArbitrateResponse,
 )
-from arbitration.graph import arbitration_graph
+from arbitration.graph import arbitration_graph, resolve_adjudication_mode
 from arbitration.storage import init_db, save_arbitration, get_arbitration, get_analytics
 from arbitration.analytics import log_arbitration
 from arbitration.state import ArbitrationState
@@ -37,6 +37,8 @@ def _run_arbitration(request: ArbitrateRequest) -> ArbitrateResponse:
         "disagreements": None,
         "verdict": None,
         "arbitration_id": None,
+        "adjudication_mode": resolve_adjudication_mode(request.adjudication_mode),
+        "escalated": None,
     }
 
     result = arbitration_graph.invoke(initial_state)

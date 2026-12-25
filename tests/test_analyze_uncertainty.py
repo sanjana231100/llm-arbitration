@@ -140,6 +140,16 @@ def test_saved_50_case_run_matches_published_accuracies_and_runs_cleanly():
     assert vs_majority["a_right_b_wrong"] == 6
     assert vs_majority["b_right_a_wrong"] == 0
 
+    assert result["accuracy"]["escalate_only"]["n_correct"] == 48
+    assert result["accuracy"]["escalate_only"]["accuracy"] == 0.96
+    assert result["escalation"]["n_agreed"] == 38
+    assert result["escalation"]["n_escalated"] == 12
+    assert result["escalation"]["per_call_tokens_recorded"] is False
+    assert result["escalation"]["per_call_latency_recorded"] is False
+    assert result["escalation"]["escalate_only_calls"]["llm_calls_total"] == 162
+    assert result["escalation"]["always_on"]["llm_calls_per_case_mean"] == 4
+    assert result["escalation"]["score_gap_disagreement_cases"] == 18
+
     cal = result["calibration"]
     assert cal["probability_ece_applicable"]["adjudicator_score"] is False
     assert cal["probability_ece_applicable"]["single_judge_score"] is False
@@ -168,3 +178,7 @@ def test_analyze_script_cli_runs_on_saved_outputs(monkeypatch, capsys):
     assert "single_judge: 47/50" in captured.out
     assert "critic_majority: 42/50" in captured.out
     assert "critic majority ECE:" in captured.out
+    assert "escalate_only: 48/50" in captured.out
+    assert "decided by critic agreement: 38/50" in captured.out
+    assert "escalated to the adjudicator: 12/50" in captured.out
+    assert "did not record tokens or latency for each call" in captured.out
