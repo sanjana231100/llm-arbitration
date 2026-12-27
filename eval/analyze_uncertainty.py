@@ -22,6 +22,11 @@ score. The saved run recorded tokens, latency, and LLM calls for the full
 always-on pipeline. It did not record per-call tokens or latency, so those
 quantities cannot be recomputed for the skip path.
 
+A unanimous audit slice can send a random fraction of the agreement cases
+to the recorded adjudicator. Replay walks the 50 cases in dataset order and
+draws from random.Random(audit_seed) only on unanimous cases when the rate
+is strictly between 0 and 1. The default audit seed is 7.
+
 Calibration:
   Scores are integers from 1 to 10. They measure answer quality, not the
   probability that the pass/fail decision is correct. The adjudicator
@@ -59,6 +64,8 @@ DEFAULT_RUN = os.path.join(ROOT, "eval", "results", "arbitration_run_20261205_20
 PASS_THRESHOLD = 6
 N_BOOT = 10000
 SEED = 7
+AUDIT_SEED = 7
+DEFAULT_AUDIT_RATES = (0.0, 0.1, 0.2)
 CRITIC_KEYS = (
     ("factual_critic", "Factual Accuracy Critic"),
     ("logical_critic", "Logical Consistency Critic"),
@@ -246,6 +253,85 @@ def _critic_map(result):
     return {c["name"]: c for c in result["critics"]}
 
 
+def resolve_audit_rate(rate):
+    try:
+        value = float(rate)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"unanimous_audit_rate must be a float in [0.0, 1.0], got {rate!r}"
+        ) from exc
+    if value != value or value < 0.0 or value > 1.0:
+        raise ValueError(f"unanimous_audit_rate must be in [0.0, 1.0], got {rate!r}")
+    return value
+
+
+def replay_unanimous_audit(rows, rate, seed=AUDIT_SEED):
+    """Replay escalate-only routing with a unanimous audit slice on saved rows."""
+    rate = resolve_audit_rate(rate)
+    rng = random.Random(seed)
+    decisions = []
+    audited_ids = []
+    disagreement_ids = []
+    unanimous_override_ids = []
+    calls = []
+    correct = []
+
+    for row in rows:
+        agreed_fail = next(iter(row["critic_fail"].values()))
+        if not row["critics_agree"]:
+            reason = "disagreement"
+            pred_fail = row["adjudicator_fail"]
+            n_calls = 4
+            disagreement_ids.append(row["id"])
+        else:
+            if rate <= 0.0:
+                audit = False
+            elif rate >= 1.0:
+                audit = True
+            else:
+                audit = rng.random() < rate
+            if audit:
+                reason = "unanimous_audit"
+                pred_fail = row["adjudicator_fail"]
+                n_calls = 4
+                audited_ids.append(row["id"])
+                if pred_fail != agreed_fail:
+                    unanimous_override_ids.append(row["id"])
+            else:
+                reason = None
+                pred_fail = agreed_fail
+                n_calls = 3
+        hit = int(pred_fail == row["label_fail"])
+        decisions.append({
+            "id": row["id"],
+            "escalation_reason": reason,
+            "pred_fail": pred_fail,
+            "calls": n_calls,
+            "correct": hit,
+        })
+        calls.append(n_calls)
+        correct.append(hit)
+
+    n = len(rows)
+    n_audited = len(audited_ids)
+    return {
+        "unanimous_audit_rate": rate,
+        "audit_seed": seed,
+        "n_cases": n,
+        "n_unanimous": sum(1 for row in rows if row["critics_agree"]),
+        "n_disagreement": len(disagreement_ids),
+        "n_audited": n_audited,
+        "audited_ids": audited_ids,
+        "n_unanimous_overrides": len(unanimous_override_ids),
+        "unanimous_override_ids": unanimous_override_ids,
+        "n_correct": int(sum(correct)),
+        "accuracy": (sum(correct) / n) if n else None,
+        "llm_calls_total": sum(calls),
+        "llm_calls_per_case": (sum(calls) / n) if n else None,
+        "decisions": decisions,
+    }
+
+
 def collect_cases(cases, done):
     rows = []
     for case in cases:
@@ -304,7 +390,7 @@ def _correct_critic(rows, key):
     return [int(row["critic_fail"][key] == row["label_fail"]) for row in rows]
 
 
-def analyze(cases, done, n_boot=N_BOOT, seed=SEED):
+def analyze(cases, done, n_boot=N_BOOT, seed=SEED, audit_rates=DEFAULT_AUDIT_RATES, audit_seed=AUDIT_SEED):
     rows = collect_cases(cases, done)
     n = len(rows)
     indices = bootstrap_indices(n, n_boot=n_boot, seed=seed)
@@ -427,6 +513,10 @@ def analyze(cases, done, n_boot=N_BOOT, seed=SEED):
         "comparisons": comparisons,
         "calibration": calibration,
         "escalation": escalation_summary(rows),
+        "unanimous_audit": [
+            replay_unanimous_audit(rows, rate, seed=audit_seed)
+            for rate in audit_rates
+        ],
     }
 
 
@@ -608,6 +698,26 @@ def format_report(result):
             f"p95 {cost['latency_p95_s']:.2f}s, "
             f"calls {cost['llm_calls_per_case_mean']:.2f}"
         )
+
+    lines += ["", "Unanimous audit replay"]
+    for replay in result.get("unanimous_audit", []):
+        override_ids = replay["unanimous_override_ids"]
+        override_text = ", ".join(override_ids) if override_ids else "none"
+        audited = ", ".join(replay["audited_ids"]) if replay["audited_ids"] else "none"
+        lines += [
+            (
+                f"  rate {replay['unanimous_audit_rate']:.2f}, seed {replay['audit_seed']}: "
+                f"{replay['n_correct']}/{replay['n_cases']} correct, "
+                f"audited {replay['n_audited']}/{replay['n_unanimous']} unanimous cases, "
+                f"LLM calls {replay['llm_calls_total']} total, "
+                f"{replay['llm_calls_per_case']:.2f} per case"
+            ),
+            f"    audited ids: {audited}",
+            (
+                f"    unanimous adjudicator disagreements: "
+                f"{replay['n_unanimous_overrides']} ({override_text})"
+            ),
+        ]
     return "\n".join(lines) + "\n"
 
 
@@ -618,11 +728,25 @@ def main():
     parser.add_argument("--json-out", default=None, help="optional path for the JSON report")
     parser.add_argument("--n-boot", type=int, default=N_BOOT)
     parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument("--audit-seed", type=int, default=AUDIT_SEED)
+    parser.add_argument(
+        "--audit-rates",
+        default="0,0.1,0.2",
+        help="comma-separated unanimous audit rates to replay, each in [0, 1]",
+    )
     args = parser.parse_args()
 
+    audit_rates = tuple(resolve_audit_rate(part.strip()) for part in args.audit_rates.split(",") if part.strip())
     cases = load_cases(args.cases)
     done = load_progress(args.run)
-    result = analyze(cases, done, n_boot=args.n_boot, seed=args.seed)
+    result = analyze(
+        cases,
+        done,
+        n_boot=args.n_boot,
+        seed=args.seed,
+        audit_rates=audit_rates,
+        audit_seed=args.audit_seed,
+    )
     result["run"] = os.path.basename(os.path.abspath(args.run))
     print(format_report(result), end="")
     if args.json_out:

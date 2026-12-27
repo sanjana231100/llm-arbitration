@@ -47,6 +47,7 @@ from groq import Groq
 from arbitration import adjudicator as adjudicator_module
 from arbitration.config import get_settings
 from arbitration.critics import completeness, factual, logical
+from arbitration.audit import reset_audit_rng, resolve_unanimous_audit_rate
 from arbitration.graph import arbitration_graph, resolve_adjudication_mode
 from arbitration.inference import CRITIC_MODELS
 from arbitration.schemas import CriticReport
@@ -182,7 +183,7 @@ def preflight():
     return True
 
 
-def run_system(case, adjudication_mode="always"):
+def run_system(case, adjudication_mode="always", unanimous_audit_rate=0.0):
     def attempt():
         _reset_usage()
         start = time.perf_counter()
@@ -190,6 +191,7 @@ def run_system(case, adjudication_mode="always"):
             "llm_output": case["output"],
             "original_prompt": case["prompt"],
             "adjudication_mode": adjudication_mode,
+            "unanimous_audit_rate": unanimous_audit_rate,
         })
         return out, time.perf_counter() - start
 
@@ -210,7 +212,10 @@ def run_system(case, adjudication_mode="always"):
         ],
         "disagreements": len(state["disagreements"] or []),
         "escalated": bool(state.get("escalated", True)),
+        "escalation_reason": state.get("escalation_reason"),
+        "unanimous_override": bool(state.get("unanimous_override", False)),
         "adjudication_mode": adjudication_mode,
+        "unanimous_audit_rate": unanimous_audit_rate,
         "latency_s": round(latency, 2),
         "usage": _read_usage(),
     }
@@ -416,8 +421,25 @@ def main():
         choices=("always", "on_disagreement"),
         help="always runs the adjudicator on every case; on_disagreement skips it when critics agree",
     )
+    parser.add_argument(
+        "--unanimous-audit-rate",
+        type=float,
+        default=None,
+        help="in on_disagreement mode, fraction of unanimous verdicts that still go to the adjudicator",
+    )
+    parser.add_argument(
+        "--audit-seed",
+        type=int,
+        default=None,
+        help="optional RNG seed for unanimous audit sampling",
+    )
     args = parser.parse_args()
     adjudication_mode = resolve_adjudication_mode(args.adjudication_mode)
+    unanimous_audit_rate = resolve_unanimous_audit_rate(args.unanimous_audit_rate)
+    if args.audit_seed is not None:
+        os.environ["AUDIT_SEED"] = str(args.audit_seed)
+        get_settings.cache_clear()
+        reset_audit_rng()
 
     with open(CASES_PATH) as f:
         cases = json.load(f)["cases"]
@@ -450,6 +472,8 @@ def main():
                 "models": MODELS,
                 "pass_threshold": PASS_THRESHOLD,
                 "adjudication_mode": adjudication_mode,
+                "unanimous_audit_rate": unanimous_audit_rate,
+                "audit_seed": args.audit_seed,
             }, f, indent=2)
         print(f"Starting {run_dir}")
 
@@ -461,7 +485,7 @@ def main():
     progress_path = os.path.join(run_dir, "progress.jsonl")
     first = True
     runners = (
-        ("arbitration", lambda case: run_system(case, adjudication_mode)),
+        ("arbitration", lambda case: run_system(case, adjudication_mode, unanimous_audit_rate)),
         ("single_judge", run_baseline),
     )
     for case in cases:

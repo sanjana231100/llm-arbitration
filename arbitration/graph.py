@@ -1,13 +1,25 @@
 import uuid
 from langgraph.graph import StateGraph, END
 from .state import ArbitrationState
-from .schemas import CriticReport, Disagreement
+from .schemas import CriticReport, CriticVerdict, Disagreement
 from .critics.factual import run_factual_critic
 from .critics.logical import run_logical_critic
 from .critics.completeness import run_completeness_critic
 from .adjudicator import run_adjudicator
+from .audit import (
+    ESCALATION_ALWAYS,
+    ESCALATION_DISAGREEMENT,
+    ESCALATION_UNANIMOUS_AUDIT,
+    resolve_unanimous_audit_rate,
+    should_audit_unanimous,
+)
 from .config import get_settings
-from .consensus import consensus_verdict, critic_reports, critics_agree
+from .consensus import (
+    PASS_THRESHOLD,
+    consensus_verdict,
+    critic_reports,
+    critics_agree,
+)
 
 ADJUDICATION_ALWAYS = "always"
 ADJUDICATION_ON_DISAGREEMENT = "on_disagreement"
@@ -84,17 +96,45 @@ def _detect_disagreements(state: ArbitrationState) -> dict:
                     )
                 )
 
+    escalated, reason = decide_adjudication(state)
     return {
         "disagreements": disagreements,
         "arbitration_id": str(uuid.uuid4()),
+        "escalated": escalated,
+        "escalation_reason": reason,
     }
 
 
-def _route_after_critics(state: ArbitrationState) -> str:
+def decide_adjudication(state: ArbitrationState) -> tuple[bool, str | None]:
+    """Choose whether the adjudicator runs, and why."""
     mode = resolve_adjudication_mode(state.get("adjudication_mode"))
-    if mode == ADJUDICATION_ON_DISAGREEMENT and critics_agree(critic_reports(state)):
+    reports = critic_reports(state)
+    if mode == ADJUDICATION_ALWAYS:
+        return True, ESCALATION_ALWAYS
+    if not critics_agree(reports):
+        return True, ESCALATION_DISAGREEMENT
+    rate = resolve_unanimous_audit_rate(state.get("unanimous_audit_rate"))
+    if should_audit_unanimous(rate):
+        return True, ESCALATION_UNANIMOUS_AUDIT
+    return False, None
+
+
+def _route_after_critics(state: ArbitrationState) -> str:
+    if state.get("escalated") is False:
         return "consensus"
-    return "adjudicator"
+    if state.get("escalated") is True:
+        return "adjudicator"
+    escalated, _reason = decide_adjudication(state)
+    return "adjudicator" if escalated else "consensus"
+
+
+def _unanimous_override(state: ArbitrationState, verdict) -> bool:
+    reports = critic_reports(state)
+    if not critics_agree(reports):
+        return False
+    critic_fail = reports[0].verdict == CriticVerdict.fail
+    adjudicator_fail = verdict.overall_score < PASS_THRESHOLD
+    return critic_fail != adjudicator_fail
 
 
 def _run_adjudicator(state: ArbitrationState) -> dict:
@@ -106,13 +146,20 @@ def _run_adjudicator(state: ArbitrationState) -> dict:
         disagreements=state["disagreements"],
         original_prompt=state.get("original_prompt"),
     )
-    return {"verdict": verdict, "escalated": True}
+    return {
+        "verdict": verdict,
+        "escalated": True,
+        "escalation_reason": state.get("escalation_reason"),
+        "unanimous_override": _unanimous_override(state, verdict),
+    }
 
 
 def _run_consensus(state: ArbitrationState) -> dict:
     return {
         "verdict": consensus_verdict(critic_reports(state)),
         "escalated": False,
+        "escalation_reason": None,
+        "unanimous_override": False,
     }
 
 

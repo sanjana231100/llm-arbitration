@@ -1,5 +1,7 @@
 import importlib.util
 import math
+
+import pytest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -182,3 +184,89 @@ def test_analyze_script_cli_runs_on_saved_outputs(monkeypatch, capsys):
     assert "decided by critic agreement: 38/50" in captured.out
     assert "escalated to the adjudicator: 12/50" in captured.out
     assert "did not record tokens or latency for each call" in captured.out
+    assert "Unanimous audit replay" in captured.out
+    assert "rate 0.00" in captured.out
+    assert "rate 0.10" in captured.out
+    assert "rate 0.20" in captured.out
+    assert "audited 0/38 unanimous cases, LLM calls 162 total, 3.24 per case" in captured.out
+    assert "audited 8/38 unanimous cases, LLM calls 170 total, 3.40 per case" in captured.out
+    assert "audited 13/38 unanimous cases, LLM calls 175 total, 3.50 per case" in captured.out
+    assert "unanimous adjudicator disagreements: 0 (none)" in captured.out
+
+
+def test_unanimous_audit_replay_at_zero_matches_escalate_only():
+    cases = analyze_uncertainty.load_cases()
+    done = analyze_uncertainty.load_progress(RUN_DIR)
+    rows = analyze_uncertainty.collect_cases(cases, done)
+    replay = analyze_uncertainty.replay_unanimous_audit(rows, 0.0, seed=7)
+    assert replay["n_unanimous"] == 38
+    assert replay["n_disagreement"] == 12
+    assert replay["n_audited"] == 0
+    assert replay["audited_ids"] == []
+    assert replay["n_unanimous_overrides"] == 0
+    assert replay["llm_calls_total"] == 162
+    assert replay["llm_calls_per_case"] == 162 / 50
+    assert replay["n_correct"] == 48
+
+
+def test_unanimous_audit_replay_at_one_sends_every_unanimous_case():
+    cases = analyze_uncertainty.load_cases()
+    done = analyze_uncertainty.load_progress(RUN_DIR)
+    rows = analyze_uncertainty.collect_cases(cases, done)
+    replay = analyze_uncertainty.replay_unanimous_audit(rows, 1.0, seed=7)
+    assert replay["n_audited"] == 38
+    assert replay["llm_calls_total"] == 200
+    assert replay["llm_calls_per_case"] == 4.0
+    assert replay["n_unanimous_overrides"] == 0
+    assert replay["n_correct"] == 48
+
+
+def test_unanimous_audit_replay_fractional_rate_is_deterministic():
+    cases = analyze_uncertainty.load_cases()
+    done = analyze_uncertainty.load_progress(RUN_DIR)
+    rows = analyze_uncertainty.collect_cases(cases, done)
+    first = analyze_uncertainty.replay_unanimous_audit(rows, 0.1, seed=7)
+    second = analyze_uncertainty.replay_unanimous_audit(rows, 0.1, seed=7)
+    other = analyze_uncertainty.replay_unanimous_audit(rows, 0.2, seed=7)
+    assert first == second
+    assert first["n_audited"] == 8
+    assert first["audited_ids"] == [
+        "clean_04",
+        "clean_07",
+        "clean_09",
+        "clean_11",
+        "clean_12",
+        "factual_02",
+        "logical_07",
+        "logical_08",
+    ]
+    assert first["llm_calls_total"] == 170
+    assert first["llm_calls_per_case"] == 170 / 50
+    assert first["n_correct"] == 48
+    assert other["n_audited"] == 13
+    assert other["audited_ids"] == [
+        "clean_02",
+        "clean_04",
+        "clean_07",
+        "clean_09",
+        "clean_11",
+        "clean_12",
+        "clean_15",
+        "factual_02",
+        "factual_06",
+        "factual_07",
+        "factual_10",
+        "logical_07",
+        "logical_08",
+    ]
+    assert other["llm_calls_total"] == 175
+    assert other["llm_calls_per_case"] == 175 / 50
+    assert other["n_correct"] == 48
+    assert first["n_unanimous_overrides"] == 0
+    assert other["n_unanimous_overrides"] == 0
+
+
+@pytest.mark.parametrize("rate", [-0.1, 1.1, float("nan")])
+def test_unanimous_audit_replay_rejects_out_of_range_rate(rate):
+    with pytest.raises(ValueError, match="unanimous_audit_rate"):
+        analyze_uncertainty.replay_unanimous_audit([], rate)

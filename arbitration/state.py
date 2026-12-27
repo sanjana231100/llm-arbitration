@@ -18,4 +18,10 @@ class ArbitrationState(TypedDict):
 
     adjudication_mode: Optional[str]
 
+    unanimous_audit_rate: Optional[float]
+
     escalated: Optional[bool]
+
+    escalation_reason: Optional[str]
+
+    unanimous_override: Optional[bool]

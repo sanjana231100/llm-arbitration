@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     disagreement_threshold: int = 3
 
     adjudication_mode: str = "always"
+    unanimous_audit_rate: float = 0.0
+    audit_seed: int | None = None
 
     log_level: str = "INFO"
 

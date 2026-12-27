@@ -167,3 +167,13 @@ def test_adjudication_mode_is_optional_and_validated(client):
         },
     )
     assert rejected.status_code == 422
+
+    bad_rate = client.post(
+        "/v1/arbitrate",
+        json={
+            "llm_output": "Paris is the capital of France today.",
+            "adjudication_mode": "on_disagreement",
+            "unanimous_audit_rate": 1.5,
+        },
+    )
+    assert bad_rate.status_code == 422

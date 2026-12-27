@@ -138,6 +138,20 @@ Always-on recorded cost split by the escalate-only agreement rule, still includi
 
 Request the mode with `ADJUDICATION_MODE=on_disagreement`, or with `"adjudication_mode": "on_disagreement"` on `POST /v1/arbitrate`.
 
+### Unanimous audit slice
+
+`unanimous_audit_rate` (default `0.0`, range `[0.0, 1.0]`) applies in `on_disagreement` mode. After the critics agree, that fraction of cases still goes to the adjudicator. `audit_seed` makes the draws repeatable. The response records `escalation_reason` as `disagreement` or `unanimous_audit`, and `unanimous_override` when an audited adjudicator pass/fail differs from the unanimous critic verdict.
+
+The table below is an offline replay of `arbitration_run_20261205_201816` with `python eval/analyze_uncertainty.py`. Replay walks the 50 cases in dataset order and draws from `random.Random(7)` on unanimous cases when the rate is between 0 and 1. On this saved run the adjudicator matched the unanimous critic verdict on all 38 agreement cases, so every audited case kept the same pass/fail decision.
+
+| `unanimous_audit_rate` | Unanimous cases audited | LLM calls | Calls per case | Unanimous adjudicator disagreements | Correct |
+|---|---|---|---|---|---|
+| 0.00 | 0/38 | 162 | 3.24 | 0 | 48/50 |
+| 0.10 | 8/38 | 170 | 3.40 | 0 | 48/50 |
+| 0.20 | 13/38 | 175 | 3.50 | 0 | 48/50 |
+
+Set the rate with `UNANIMOUS_AUDIT_RATE`, with `"unanimous_audit_rate"` on `POST /v1/arbitrate`, or with `python eval/run_benchmark.py --adjudication-mode on_disagreement --unanimous-audit-rate 0.1 --audit-seed 7`.
+
 ## Live demo
 
 [huggingface.co/spaces/sanjana231100/llm-arbitration](https://huggingface.co/spaces/sanjana231100/llm-arbitration)
@@ -164,7 +178,7 @@ streamlit run ui/app.py
 
 | Method | Path | What it does |
 |---|---|---|
-| POST | `/v1/arbitrate` | Score one output. Optional `adjudication_mode` is `always` (default) or `on_disagreement` |
+| POST | `/v1/arbitrate` | Score one output. Optional `adjudication_mode` is `always` (default) or `on_disagreement`. Optional `unanimous_audit_rate` is a float in `[0.0, 1.0]` |
 | POST | `/v1/arbitrate/batch` | Score up to 20 outputs |
 | GET | `/v1/arbitrations/{id}` | Fetch a stored verdict |
 | GET | `/v1/analytics` | Critic scores and disagreement counts |
@@ -247,7 +261,7 @@ The script disables the Ollama fallback, so the published scores are from the Gr
 python eval/run_benchmark.py --fresh --pace 60
 ```
 
-The tables above are from run `arbitration_run_20261205_201816` (started 2026-12-05). Bootstrap intervals, calibration, and the escalate-only comparison for that same saved run are reproduced with `python eval/analyze_uncertainty.py`. A live benchmark defaults to always-on adjudication. `--adjudication-mode on_disagreement` runs the skip path.
+The tables above are from run `arbitration_run_20261205_201816` (started 2026-12-05). Bootstrap intervals, calibration, the escalate-only comparison, and the unanimous audit replay for that same saved run are reproduced with `python eval/analyze_uncertainty.py`. A live benchmark defaults to always-on adjudication. `--adjudication-mode on_disagreement` runs the skip path. `--unanimous-audit-rate` sends a fraction of unanimous cases to the adjudicator.
 
 ## Limitations and next steps
 
