@@ -1,5 +1,6 @@
 import pytest
 
+from arbitration.audit import reset_audit_rng
 from arbitration.config import get_settings
 from arbitration.schemas import (
     ArbitrationVerdict,
@@ -19,6 +20,7 @@ def offline_env(tmp_path, monkeypatch):
     monkeypatch.setenv("WANDB_API_KEY", "")
     monkeypatch.setenv("SQLITE_PATH", str(tmp_path / "audit.db"))
     get_settings.cache_clear()
+    reset_audit_rng()
 
     def refuse_llm(*args, **kwargs):
         raise AssertionError("LLM call attempted during offline tests")
@@ -33,6 +35,7 @@ def offline_env(tmp_path, monkeypatch):
         monkeypatch.setattr(target, refuse_llm)
 
     yield
+    reset_audit_rng()
     get_settings.cache_clear()
 
 

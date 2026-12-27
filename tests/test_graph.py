@@ -17,7 +17,10 @@ def _state(prompt="What is the capital of France?"):
         "verdict": None,
         "arbitration_id": None,
         "adjudication_mode": None,
+        "unanimous_audit_rate": None,
         "escalated": None,
+        "escalation_reason": None,
+        "unanimous_override": None,
     }
 
 
@@ -78,6 +81,8 @@ def test_fanout_runs_three_critics_then_adjudicator(monkeypatch):
     assert result["verdict"].summary == "Settled."
     assert result["disagreements"] == handed["disagreements"]
     assert result["escalated"] is True
+    assert result["escalation_reason"] == "always"
+    assert result["unanimous_override"] is False
 
 
 def test_second_run_gets_a_new_arbitration_id(monkeypatch):
@@ -119,6 +124,7 @@ def test_default_mode_still_adjudicates_when_critics_agree(monkeypatch):
     assert len(adjudicator_calls) == 1
     assert result["verdict"].summary == "Settled."
     assert result["escalated"] is True
+    assert result["escalation_reason"] == "always"
 
 
 def test_on_disagreement_skips_adjudicator_when_critics_agree(monkeypatch):
@@ -128,6 +134,8 @@ def test_on_disagreement_skips_adjudicator_when_critics_agree(monkeypatch):
     result = arbitration_graph.invoke(state)
     assert adjudicator_calls == []
     assert result["escalated"] is False
+    assert result["escalation_reason"] is None
+    assert result["unanimous_override"] is False
     assert result["verdict"].overall_score == 8
     assert result["verdict"].confidence.value == "high"
     assert "All three critics returned pass" in result["verdict"].summary
@@ -140,6 +148,8 @@ def test_on_disagreement_runs_adjudicator_when_verdicts_split(monkeypatch):
     result = arbitration_graph.invoke(state)
     assert len(adjudicator_calls) == 1
     assert result["escalated"] is True
+    assert result["escalation_reason"] == "disagreement"
+    assert result["unanimous_override"] is False
     assert result["verdict"].summary == "Settled."
 
 

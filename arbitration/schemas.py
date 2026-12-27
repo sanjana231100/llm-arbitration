@@ -79,6 +79,15 @@ class ArbitrateRequest(BaseModel):
             "Omitted values use ADJUDICATION_MODE, which defaults to always."
         ),
     )
+    unanimous_audit_rate: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description=(
+            "In on_disagreement mode, the fraction of unanimous critic verdicts that still "
+            "go to the adjudicator. Omitted values use UNANIMOUS_AUDIT_RATE, which defaults to 0.0."
+        ),
+    )
 
 
 class ArbitrateResponse(BaseModel):
@@ -86,6 +95,9 @@ class ArbitrateResponse(BaseModel):
     verdict: ArbitrationVerdict
     critic_reports: list[CriticReport]
     disagreements: list[Disagreement]
+    escalated: bool = True
+    escalation_reason: Optional[str] = None
+    unanimous_override: bool = False
 
 
 class BatchArbitrateRequest(BaseModel):

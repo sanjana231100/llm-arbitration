@@ -6,6 +6,7 @@ from arbitration.schemas import (
     BatchArbitrateRequest,
     BatchArbitrateResponse,
 )
+from arbitration.audit import resolve_unanimous_audit_rate
 from arbitration.graph import arbitration_graph, resolve_adjudication_mode
 from arbitration.storage import init_db, save_arbitration, get_arbitration, get_analytics
 from arbitration.analytics import log_arbitration
@@ -38,7 +39,10 @@ def _run_arbitration(request: ArbitrateRequest) -> ArbitrateResponse:
         "verdict": None,
         "arbitration_id": None,
         "adjudication_mode": resolve_adjudication_mode(request.adjudication_mode),
+        "unanimous_audit_rate": resolve_unanimous_audit_rate(request.unanimous_audit_rate),
         "escalated": None,
+        "escalation_reason": None,
+        "unanimous_override": None,
     }
 
     result = arbitration_graph.invoke(initial_state)
@@ -52,6 +56,9 @@ def _run_arbitration(request: ArbitrateRequest) -> ArbitrateResponse:
             result["completeness_report"],
         ],
         disagreements=result["disagreements"],
+        escalated=bool(result.get("escalated", True)),
+        escalation_reason=result.get("escalation_reason"),
+        unanimous_override=bool(result.get("unanimous_override", False)),
     )
 
 
