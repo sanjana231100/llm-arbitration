@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     unanimous_audit_rate: float = 0.0
     audit_seed: int | None = None
 
+    critic_backend: str = "live"
+    mock_call_latency_ms: float = 15.0
+
     log_level: str = "INFO"
 
     class Config:
