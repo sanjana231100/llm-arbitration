@@ -120,7 +120,7 @@ Escalate-only and the always-on adjudicator made the same pass/fail decision on 
 
 Critics agreed on 38 cases and disagreed on 12, so the adjudicator would run on 12/50 cases. LLM calls on the saved always-on run were 4 per case. Skipping the adjudicator on the 38 agreement cases gives 162 calls, 3.24 per case.
 
-The saved run recorded tokens and latency for the full always-on pipeline and for the single judge. It did not record tokens or latency for each call, so escalate-only token usage and latency cannot be computed from this run.
+The saved run recorded tokens and latency for the full always-on pipeline and for the single judge. It did not record tokens or latency for each call, so escalate-only token usage and latency cannot be computed from this run. Later live runs log tokens and latency for each critic and adjudicator call, so a new run can compare `always` with `on_disagreement`.
 
 | Recorded cost | Always-on adjudicator | Single judge |
 |---|---|---|
@@ -182,7 +182,31 @@ streamlit run ui/app.py
 | POST | `/v1/arbitrate/batch` | Score up to 20 outputs |
 | GET | `/v1/arbitrations/{id}` | Fetch a stored verdict |
 | GET | `/v1/analytics` | Critic scores and disagreement counts |
+| GET | `/health` | Liveness check. Returns `{"status": "ok"}` |
+| GET | `/metrics` | Prometheus metrics for request latency, tokens, and errors |
 | GET | `/docs` | OpenAPI docs |
+
+## Observability and load test
+
+Each critic and adjudicator call logs latency and token counts when the backend reports usage. If a backend omits usage, the log records the tokens as missing rather than filling in a guess. `GET /metrics` exposes Prometheus counters and histograms for request latency, request errors, call latency, tokens, and call errors. Labels include `adjudication_mode`, so `always` and `on_disagreement` can be compared. The default pipeline is unchanged: `ADJUDICATION_MODE` still defaults to `always`, and `UNANIMOUS_AUDIT_RATE` still defaults to `0.0`.
+
+`python eval/load_test.py` starts a local API with `CRITIC_BACKEND=mock`. That backend returns fixed critic reports, sleeps `MOCK_CALL_LATENCY_MS` (default 15), and reports token counts derived from the prompt text. It makes no Groq or Ollama calls and needs no API keys. Concurrency must be between 10 and 50. The script reports requests per second, p50/p95/p99 latency, timeout rate, error rate, and token cost when the mock usage is present.
+
+The numbers below were measured in this environment with that mocked backend. Half of the payloads make the mock critics agree, and half make them disagree, so `on_disagreement` skips the adjudicator on the agreement half. Token counts are mock tokens from that backend, not live Groq usage.
+
+```bash
+python eval/load_test.py --concurrency 20 --requests 40 --compare-modes
+python eval/load_test.py --concurrency 50 --requests 50 --compare-modes
+```
+
+| Mode | Concurrency | Requests | RPS | p50 (s) | p95 (s) | p99 (s) | Timeout rate | Error rate | Tokens | LLM calls |
+|---|---|---|---|---|---|---|---|---|---|---|
+| always | 20 | 40 | 35.87 | 0.3651 | 0.9076 | 0.9987 | 0.000 | 0.000 | 32460 mock tokens | 160 |
+| on_disagreement | 20 | 40 | 37.47 | 0.2635 | 0.7730 | 0.9871 | 0.000 | 0.000 | 26340 mock tokens | 140 |
+| always | 50 | 50 | 29.89 | 1.1518 | 1.4934 | 1.5639 | 0.000 | 0.000 | 40575 mock tokens | 200 |
+| on_disagreement | 50 | 50 | 28.34 | 1.2099 | 1.6475 | 1.7416 | 0.000 | 0.000 | 32925 mock tokens | 175 |
+
+On the 40-request run, `always` made 160 mocked calls and `on_disagreement` made 140. On the 50-request run the counts were 200 and 175. CI runs `python eval/load_test.py --smoke`, which hits `/health` and `/metrics` and then sends 10 concurrent mocked requests in both modes.
 
 The MCP server calls the API on port 8000, so start the API first:
 
@@ -273,4 +297,4 @@ These are 50 constructed items, not a public benchmark set. The single judge use
 
 The pipeline used 5978 tokens per case against 1323 for the single judge (4.52x), and p50 latency was 2.97 s against 1.33 s (2.23x). p95 was 3.95 s against 1.84 s. Mean LLM calls were 4 against 1.
 
-Next, add more labeled cases, particularly incomplete answers, before treating +0.020 as a stable gap. Repeat the any-critic-fails comparison on that larger set, because that rule won on these 50. Break token and latency cost out for the 18 disagreement cases versus the other 32, to see where the extra calls go.
+Next, add more labeled cases, particularly incomplete answers, before treating +0.020 as a stable gap. Repeat the any-critic-fails comparison on that larger set, because that rule won on these 50. A new live run can use the per-call token and latency logs to split cost for the 18 disagreement cases versus the other 32.

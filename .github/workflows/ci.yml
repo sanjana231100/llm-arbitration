@@ -22,3 +22,5 @@ jobs:
         run: ruff check .
       - name: Pytest
         run: pytest
+      - name: Observability smoke
+        run: python eval/load_test.py --smoke
