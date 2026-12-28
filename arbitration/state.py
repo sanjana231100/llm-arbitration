@@ -25,3 +25,5 @@ class ArbitrationState(TypedDict):
     escalation_reason: Optional[str]
 
     unanimous_override: Optional[bool]
+
+    trace_id: Optional[str]

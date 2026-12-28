@@ -1,9 +1,12 @@
+import time
+
 import instructor
 from groq import Groq
 from openai import OpenAI
 from pydantic import BaseModel
 from typing import TypeVar
 from .config import get_settings
+from .observability import record_llm_call
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -13,6 +16,17 @@ CRITIC_MODELS = {
     "completeness": "openai/gpt-oss-20b",
     "adjudicator": "openai/gpt-oss-120b",
 }
+
+CRITIC_BACKENDS = ("live", "mock")
+
+
+def resolve_critic_backend(backend: str | None = None) -> str:
+    resolved = backend if backend is not None else get_settings().critic_backend
+    if resolved not in CRITIC_BACKENDS:
+        raise ValueError(
+            f"critic_backend must be one of {CRITIC_BACKENDS}, got {resolved!r}"
+        )
+    return resolved
 
 
 def _groq_client() -> instructor.Instructor:
@@ -30,7 +44,7 @@ def _ollama_client() -> instructor.Instructor:
     )
 
 
-def call_model(
+def _live_call_model(
     critic: str,
     system_prompt: str,
     user_message: str,
@@ -68,4 +82,43 @@ def call_model(
         raise RuntimeError(
             f"Both Groq and Ollama failed for critic '{critic}'. "
             f"Make sure GROQ_API_KEY is set or Ollama is running. Last error: {e}"
+        )
+
+
+def call_model(
+    critic: str,
+    system_prompt: str,
+    user_message: str,
+    response_model: type[T],
+) -> T:
+    started = time.perf_counter()
+    result: T | None = None
+    error: str | None = None
+    try:
+        if resolve_critic_backend() == "mock":
+            from .mock_backend import mock_call_model
+
+            result = mock_call_model(
+                critic=critic,
+                system_prompt=system_prompt,
+                user_message=user_message,
+                response_model=response_model,
+            )
+        else:
+            result = _live_call_model(
+                critic=critic,
+                system_prompt=system_prompt,
+                user_message=user_message,
+                response_model=response_model,
+            )
+        return result
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"
+        raise
+    finally:
+        record_llm_call(
+            critic=critic,
+            latency_s=time.perf_counter() - started,
+            result=result,
+            error=error,
         )

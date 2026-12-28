@@ -20,6 +20,7 @@ from .consensus import (
     critic_reports,
     critics_agree,
 )
+from .observability import bind_trace
 
 ADJUDICATION_ALWAYS = "always"
 ADJUDICATION_ON_DISAGREEMENT = "on_disagreement"
@@ -36,30 +37,33 @@ def resolve_adjudication_mode(mode: str | None = None) -> str:
 
 
 def _run_factual(state: ArbitrationState) -> dict:
-    report = run_factual_critic(
-        state["llm_output"],
-        state.get("original_prompt"),
-    )
-    report.critic_name = "Factual Accuracy Critic"
-    return {"factual_report": report}
+    with bind_trace(state.get("trace_id")):
+        report = run_factual_critic(
+            state["llm_output"],
+            state.get("original_prompt"),
+        )
+        report.critic_name = "Factual Accuracy Critic"
+        return {"factual_report": report}
 
 
 def _run_logical(state: ArbitrationState) -> dict:
-    report = run_logical_critic(
-        state["llm_output"],
-        state.get("original_prompt"),
-    )
-    report.critic_name = "Logical Consistency Critic"
-    return {"logical_report": report}
+    with bind_trace(state.get("trace_id")):
+        report = run_logical_critic(
+            state["llm_output"],
+            state.get("original_prompt"),
+        )
+        report.critic_name = "Logical Consistency Critic"
+        return {"logical_report": report}
 
 
 def _run_completeness(state: ArbitrationState) -> dict:
-    report = run_completeness_critic(
-        state["llm_output"],
-        state.get("original_prompt"),
-    )
-    report.critic_name = "Completeness Critic"
-    return {"completeness_report": report}
+    with bind_trace(state.get("trace_id")):
+        report = run_completeness_critic(
+            state["llm_output"],
+            state.get("original_prompt"),
+        )
+        report.critic_name = "Completeness Critic"
+        return {"completeness_report": report}
 
 
 def _detect_disagreements(state: ArbitrationState) -> dict:
@@ -138,20 +142,21 @@ def _unanimous_override(state: ArbitrationState, verdict) -> bool:
 
 
 def _run_adjudicator(state: ArbitrationState) -> dict:
-    verdict = run_adjudicator(
-        llm_output=state["llm_output"],
-        factual_report=state["factual_report"],
-        logical_report=state["logical_report"],
-        completeness_report=state["completeness_report"],
-        disagreements=state["disagreements"],
-        original_prompt=state.get("original_prompt"),
-    )
-    return {
-        "verdict": verdict,
-        "escalated": True,
-        "escalation_reason": state.get("escalation_reason"),
-        "unanimous_override": _unanimous_override(state, verdict),
-    }
+    with bind_trace(state.get("trace_id")):
+        verdict = run_adjudicator(
+            llm_output=state["llm_output"],
+            factual_report=state["factual_report"],
+            logical_report=state["logical_report"],
+            completeness_report=state["completeness_report"],
+            disagreements=state["disagreements"],
+            original_prompt=state.get("original_prompt"),
+        )
+        return {
+            "verdict": verdict,
+            "escalated": True,
+            "escalation_reason": state.get("escalation_reason"),
+            "unanimous_override": _unanimous_override(state, verdict),
+        }
 
 
 def _run_consensus(state: ArbitrationState) -> dict:

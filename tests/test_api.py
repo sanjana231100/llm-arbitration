@@ -59,6 +59,18 @@ def test_health_and_openapi(client):
     assert "/v1/arbitrate/batch" in paths
     assert "/v1/arbitrations/{arbitration_id}" in paths
     assert "/v1/analytics" in paths
+    assert "/health" in paths
+    assert "/metrics" in paths
+
+
+def test_metrics_exposes_latency_tokens_and_errors(client):
+    response = client.get("/metrics")
+    assert response.status_code == 200
+    body = response.text
+    assert "arbitration_request_latency_seconds" in body
+    assert "arbitration_llm_tokens_total" in body
+    assert "arbitration_request_errors_total" in body
+    assert "arbitration_llm_errors_total" in body
 
 
 def test_arbitrate_persists_and_fetches(client):
